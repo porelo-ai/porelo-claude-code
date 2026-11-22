@@ -238,6 +238,35 @@ jobs:
                       echo "STOP=Claude Code $VERSION no longer names the waiver notice the log drops" >> "$GITHUB_ENV"
                   fi
 
+            # On a WSL host the waiver holds only while the image's reg.exe stand-in answers what the CLI asks;
+            # a release that asks elsewhere, or decides WSL or an answer otherwise, would show it on a WSL host first.
+            - name: The pinned CLI still asks the registry as the stand-in answers
+              if: steps.plan.outputs.proceed == 'yes' && !env.STOP
+              env:
+                  VERSION: ${{ steps.cli.outputs.version }}
+                  BIN: ${{ steps.download.outputs.file }}
+                  DOWNLOADED: ${{ steps.download.outcome }}
+              run: |
+                  set -eu
+                  if [ "$DOWNLOADED" != success ]; then
+                      echo "STOP=Claude Code $VERSION could not be downloaded as pinned" >> "$GITHUB_ENV"
+                      exit 0
+                  fi
+                  missing=""
+                  for text in '/mnt/c/Windows/System32/reg.exe' \
+                      'HKLM\SOFTWARE\Policies\ClaudeCode' \
+                      'HKCU\SOFTWARE\Policies\ClaudeCode' \
+                      'unable to find the specified registry key or value' \
+                      'WSL_DISTRO_NAME' \
+                      'has no effect while the Windows registry cannot be read for managed settings'; do
+                      LC_ALL=C grep -aqF -- "$text" "$BIN" || missing="$missing [$text]"
+                  done
+                  if [ -z "$missing" ]; then
+                      echo "  OK    Claude Code $VERSION asks the registry as the stand-in answers"
+                  else
+                      echo "STOP=Claude Code $VERSION no longer names what the reg.exe stand-in answers:$missing" >> "$GITHUB_ENV"
+                  fi
+
             # Not -DskipTests: that also skips NativeLinkageCheck, the one test that needs the binary.
             - name: Native binary and packages
               env:

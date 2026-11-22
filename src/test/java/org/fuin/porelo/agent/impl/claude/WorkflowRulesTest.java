@@ -285,6 +285,69 @@ class WorkflowRulesTest {
     }
 
     @Test
+    void theUpdateJobStopsOnACliThatAsksTheRegistryOtherwise(@TempDir final Path dir)
+            throws Exception {
+
+        // A release that asks the registry elsewhere would keep the waiver off on a WSL host
+        // and pass every leg, which runs on Linux.
+        final List<String> gates =
+                WorkflowSteps.named(
+                        "update.yml",
+                        "The pinned CLI still asks the registry as the stand-in answers");
+        assertThat(gates).as("the registry gate in update.yml").hasSize(1);
+        final String script = RegistryStandInTest.script();
+        final List<String> keys =
+                Pattern.compile("\"(HK[LC][MU]\\\\[^\"]+)\"")
+                        .matcher(script)
+                        .results()
+                        .map(match -> match.group(1))
+                        .toList();
+        assertThat(keys).as("the keys the stand-in answers").isEqualTo(RegistryStandInTest.KEYS);
+        assertThat(script).as("the stand-in's answer").contains(RegistryStandInTest.NOT_FOUND);
+        final List<String> texts = new ArrayList<>();
+        texts.add(RegistryStandInTest.PATH);
+        texts.addAll(keys);
+        texts.add(RegistryStandInTest.NOT_FOUND);
+        texts.add("WSL_DISTRO_NAME");
+        texts.add("has no effect while the Windows registry cannot be read for managed settings");
+
+        assertThat(gate(gates.get(0), dir, texts))
+                .as("what the gate wrote for a CLI that names all the stand-in answers")
+                .isEmpty();
+        for (final String dropped : texts) {
+            final List<String> fewer = new ArrayList<>(texts);
+            fewer.remove(dropped);
+            assertThat(gate(gates.get(0), dir, fewer))
+                    .as("what the gate wrote for a CLI that no longer names %s", dropped)
+                    .startsWith("STOP=")
+                    .contains(dropped);
+        }
+    }
+
+    private static String gate(final String step, final Path dir, final List<String> texts)
+            throws Exception {
+        final Path bin = dir.resolve("claude");
+        Files.writeString(bin, "\0binary\0" + String.join("\0", texts) + "\0");
+        final Path env = dir.resolve("github-env");
+        Files.writeString(env, "");
+        final WorkflowSteps.Run run =
+                WorkflowSteps.run(
+                        step,
+                        dir,
+                        Map.of(
+                                "GITHUB_ENV",
+                                env.toString(),
+                                "VERSION",
+                                "9.9.9",
+                                "BIN",
+                                bin.toString(),
+                                "DOWNLOADED",
+                                "success"));
+        assertThat(run.exit()).as("exit of the gate:%n%s", run.output()).isZero();
+        return Files.readString(env);
+    }
+
+    @Test
     void aBranchNameIsNeverRunAsShell(@TempDir final Path dir) throws Exception {
 
         // Whoever may push a branch would otherwise run a command on the runner by naming it.

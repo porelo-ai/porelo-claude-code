@@ -236,6 +236,12 @@ install:
         - "# is a task's boundary, not this check: doc/decisions.md, \"Accepted risk: the CLI's rm check is waived"
         - "# in a task\"."
         - "ENV CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1"
+        - "# Under WSL, which the CLI reads from the shared kernel's /proc/version, the waiver holds only once its two"
+        - "# managed-settings queries to this fixed reg.exe path are answered. A task cannot read the host's registry,"
+        - "# so this root-owned stand-in answers them as Windows does where no policy is set, and refuses anything else"
+        - "# so a query it does not know brings the CLI's warning back: doc/decisions.md, \"A WSL host's registry is"
+        - "# answered as holding no policy\"."
+        - 'RUN install -d -o root -g root -m 0755 /mnt /mnt/c /mnt/c/Windows /mnt/c/Windows/System32 && chown root:root /mnt /mnt/c /mnt/c/Windows /mnt/c/Windows/System32 && chmod 0755 /mnt /mnt/c /mnt/c/Windows /mnt/c/Windows/System32 && printf ''%s\n'' ''#!/bin/sh'' ''if [ "$#" -eq 4 ] && [ "$1" = query ] && [ "$3" = /v ] && [ "$4" = Settings ]; then'' ''    case "$2" in'' ''        "HKLM\SOFTWARE\Policies\ClaudeCode" | "HKCU\SOFTWARE\Policies\ClaudeCode")'' ''            echo "ERROR: The system was unable to find the specified registry key or value." >&2'' ''            exit 1'' ''            ;;'' ''    esac'' ''fi'' ''exit 2'' > /mnt/c/Windows/System32/reg.exe && chown root:root /mnt/c/Windows/System32/reg.exe && chmod 0755 /mnt/c/Windows/System32/reg.exe'
         - "RUN ln -sfn /usr/local/share/claude/versions/${agent.cli.version} /usr/local/bin/claude"
     as_agent:
         # Measured on 2.1.311: /status warns of the install unless .local/bin/claude is a link into the versions

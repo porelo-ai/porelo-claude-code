@@ -23,6 +23,7 @@ repository is built.
 | [A task that comes back continues its conversation](#a-task-that-comes-back-continues-its-conversation) | the session id read from Claude Code's own record, unattended or attached |
 | [The agent keeps no memory of its own in a task](#the-agent-keeps-no-memory-of-its-own-in-a-task) | what holds across tasks is the repository's reviewed `AGENTS.md` |
 | [Accepted risk: the CLI's rm check is waived in a task](#accepted-risk-the-clis-rm-check-is-waived-in-a-task) | a task never stops on it; the container, not the check, is the boundary |
+| [A WSL host's registry is answered as holding no policy](#a-wsl-hosts-registry-is-answered-as-holding-no-policy) | a root-owned stand-in for `reg.exe` answers the two policy queries and refuses the rest, so the waiver holds on WSL |
 | **On the host** | |
 | [What the adapter finds of Claude Code on the host](#what-the-adapter-finds-of-claude-code-on-the-host) | files only, never a value; "cannot say" where the shell or a project could change the answer |
 | **The pinned CLI** | |
@@ -164,6 +165,36 @@ effect.
   variable waives more than this check.
 - **What still asks:** the CLI's own question when its permission check fails to finish ("its safety checks did not
   run"); no setting waives it, and it was not seen in a task.
+
+## A WSL host's registry is answered as holding no policy
+
+Under WSL the CLI keeps the rm waiver off unless both of its managed-settings queries are answered:
+`/mnt/c/Windows/System32/reg.exe query HKLM\SOFTWARE\Policies\ClaudeCode /v Settings` and the same for `HKCU`.
+A query counts as answered on exit 0, whose output is the policy, or on exit 1 with "unable to find the specified
+registry key or value". It takes itself to be under WSL from `WSL_DISTRO_NAME` or from `/proc/version`, which a
+container shares with a WSL2 kernel. A task has no `/mnt/c`, so on a WSL host it warned that the waiver "has no
+effect while the Windows registry cannot be read" and its rm check stopped the task again.
+
+**Measured on Claude Code 2.1.311** in the binary: the path is fixed, each query has a 5 s limit, and no setting or
+variable turns the queries off. Its other `reg.exe` calls run only on Windows itself, by a `C:\Windows` path.
+
+**What the image does:** a root-owned script at that path, its directories root's at 0755, answers exactly the two
+queries as Windows answers where no policy is set (that line on stderr, exit 1) and refuses every other call with
+exit 2. A later CLI that asks more is told nothing false, and its warning comes back. The update job stops a
+release whose binary no longer names the path, the keys, the answer it takes, `WSL_DISTRO_NAME` or the warning.
+
+- **What it gives up:** a Windows administrator's `HKLM` or `HKCU\SOFTWARE\Policies\ClaudeCode` on a WSL host is
+  not enforced in a task. It never was: a task cannot read the host's registry, and before this the CLI only kept
+  the waiver off, it did not apply the policy. Now the CLI is told positively that no policy is set, where before it
+  refused the waiver because it could not tell.
+- **Not done, and why:** a fake `/proc/version` would lie about the kernel to every tool in the task; passing
+  `/mnt/c` and WSL interop into the task would let it start Windows programs as the person on the host.
+- **What else sees it:** a tool in the task that takes a `/mnt/c/Windows` folder for WSL is misled on every host.
+  Nothing the image ships does so.
+- **The agent and the stand-in:** the agent cannot change the script or its directories, nor make
+  `/mnt/c/Program Files`, where the CLI looks for managed settings under WSL. It can still start its own CLI with
+  any environment it likes and so change what that process is told; that reaches only the agent's own process,
+  since the container is a task's boundary, as for the waiver itself.
 
 ## The CLI does not update itself in a task
 

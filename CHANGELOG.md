@@ -12,6 +12,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Added
 
+- On a WSL host a task's Claude Code keeps the rm waiver, as on a Linux host: a root-owned stand-in for `reg.exe` answers its two managed-settings queries as holding no policy and refuses everything else, and the update job stops a release that asks the registry otherwise.
 - The definition says how Claude Code takes a reasoning effort - `--effort` with low, medium, high, xhigh or max - for a Porelo that offers it at a start; an older Porelo skips it.
 - The definition lists the models Claude Code takes - Sonnet, Fable, Opus and Haiku by their aliases, named as Claude Code's `/model` names them - for a Porelo to offer at Start work where the provider lists none for a sign-in; an older Porelo skips it.
 - A task's commits end with `Assisted-by: Claude Code, <model>`, the model that served the session, written by a git hook, while Claude Code's own `Co-Authored-By:` and pull request note are off; a commit whose model cannot be told is refused.
