@@ -86,8 +86,8 @@
              AgentProtocol.LOWEST at its build up to the AgentProtocol.VERSION it speaks. Porelo
              accepts every agent at or above its lowest, so one exact number would refuse pairings
              that work. PackageProtocolCheck holds the built packages to the API. -->
-        <agent.protocol.lowest>3</agent.protocol.lowest>
-        <agent.protocol.version>5</agent.protocol.version>
+        <agent.protocol.lowest>6</agent.protocol.lowest>
+        <agent.protocol.version>6</agent.protocol.version>
     </properties>
 
     <dependencyManagement>
