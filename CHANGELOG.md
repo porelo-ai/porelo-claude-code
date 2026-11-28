@@ -25,6 +25,10 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 - The definition says how an attended session takes an opening text, `session.opening_flag: ""`, so Porelo can open a discussion on Claude Code with the person's text as its first turn, after which it waits for them.
 - A finished unattended run answers its last reply, `session.waiting.last_message` over the result record's `result`, where its `terminal_reason` is `completed`; a run the API refused or cut off before its result answers nothing.
 
+### Security
+
+- `porelo-agent-claude` is built by GraalVM CE 25.6, whose Base64 decoder no longer lets a malformed string from outside run code (CVE-2026-114938), and its build refuses a JDK below 25.0.5.1; a task's image on this repository installs the same GraalVM by its digest.
+
 ### Changed
 
 - Both packages depend, beside `porelo`, on a Porelo whose lowest agent protocol this adapter speaks, `porelo-agent-protocol` 6, the protocol in which Porelo starts an agent with `--limits` before its mode, so the package manager refuses a pairing Porelo would refuse at the first task.
