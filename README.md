@@ -4,12 +4,19 @@
 
 > **Crazy chicken - just hatched.** Interfaces, formats and even the purpose may change any day. Use it only to try ideas, never to build on.
 
-Runs [Claude Code](https://github.com/anthropics/claude-code) inside
-[Porelo](https://github.com/porelo-ai/porelo): in a hardened container, reaching only what it needs,
-with your credential kept on the machine and its work waiting for your review.
-It is an adapter, not Porelo: it describes the agent and shapes in Java only what the agent cannot
-express as data, and it depends on Porelo's published agent API and wire artifacts alone,
-never on Porelo's implementation.
+Runs [Claude Code](https://github.com/anthropics/claude-code) inside [Porelo](https://github.com/porelo-ai/porelo).
+
+- **A hardened container per task**, reaching only what it needs.
+- **Your credential stays on the machine**; the task never holds it.
+- **Its work waits for your review.**
+
+Sign in once with your Claude subscription, then give Claude Code a repository to work on:
+
+```
+porelo vault login claude
+porelo project default add <address>
+porelo task start <name> -p default -r <repository> --agent claude
+```
 
 Its documentation: **<https://porelo-ai.github.io/claude/>**.
 
@@ -22,8 +29,14 @@ Once Porelo's package repository is set up, as Porelo's
 sudo apt install porelo-agent-claude      # or: sudo dnf install porelo-agent-claude
 ```
 
+## How it works
+
+It is an adapter, not Porelo: it describes the agent and shapes in Java only what the agent cannot
+express as data, and it depends on Porelo's published agent API and wire artifacts alone,
+never on Porelo's implementation.
+
 How to sign in, start a task, what the task reaches and what to read when it does not work:
-[doc/index.md](doc/index.md).
+[doc/details.md](doc/details.md).
 
 ## More
 
