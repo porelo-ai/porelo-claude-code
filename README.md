@@ -35,8 +35,7 @@ It is an adapter, not Porelo: it describes the agent and shapes in Java only wha
 express as data, and it depends on Porelo's published agent API and wire artifacts alone,
 never on Porelo's implementation.
 
-How to sign in, start a task, what the task reaches and what to read when it does not work:
-[doc/details.md](doc/details.md).
+Using it: [doc/using.md](doc/using.md). In detail: [doc/details.md](doc/details.md).
 
 ## More
 

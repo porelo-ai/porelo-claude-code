@@ -36,5 +36,6 @@ has to be registered.
 - **The task reaches only what Claude Code needs:** the provider and the hosts Claude Code needs to
   start; nothing else resolves.
 
-Signing in with an API key, starting tasks, every host the task reaches and what to read when it does
-not work: [in detail](details.md). Why it works the way it does: [the decisions](decisions.md).
+- Using it: [sign in, start a task and more](using.md).
+- In detail: [how it works inside](details.md).
+- Why it works the way it does: [the decisions](https://github.com/porelo-ai/porelo-claude-code/blob/main/doc/decisions.md).

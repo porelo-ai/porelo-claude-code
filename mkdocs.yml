@@ -4,5 +4,6 @@ site_name: Claude Code for Porelo
 docs_dir: doc
 nav:
     - Claude Code: index.md
+    - Using it: using.md
     - In detail: details.md
     - Decisions: decisions.md
