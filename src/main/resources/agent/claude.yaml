@@ -221,7 +221,7 @@ install:
     version: "${agent.cli.version}"
     artifacts:
         - url: https://downloads.claude.ai/claude-code-releases/${agent.cli.version}/linux-x64/claude
-          sha256: "86dc1fcc69498159eaf15f446613e847010f9036bfbbdffd4c49350be8489ada"
+          sha256: "b6b3647d981130dc44fc670846ae97b6cde531ffb667cf9c4d17cfcafb38cb37"
           license: "SEE LICENSE IN README.md"
           # Root's, outside the home: what the agent in a task writes never picks what the next start
           # runs, and a self-update fails to write over it. Fetched in the root part of the image,
