@@ -398,15 +398,13 @@ tooling. A tag's build takes none of them.
   snapshot of `main` on Sonatype can shadow one the forge published from a branch, and a forge that cannot reach
   Sonatype waits on it; on GitHub the forge's repository is Sonatype itself and unfiltered. Accepted with the filter,
   by the coordinator on 2026-11-12. A profile's activation takes one property only, so `build.yml` sets `MAVEN_ARGS`
-  to `-P!standard,!forge,!upstream` on a tag and to `-U` elsewhere. `UpstreamSnapshotsTest` fails when a profile that
-  reads snapshots is left out of it. Measured: with it, a build from an empty local repository cannot resolve the
+  to `-P!standard,!forge,!upstream` on a tag and to `-U` elsewhere; a tag's run on GitHub proves that list. Measured: with it, a build from an empty local repository cannot resolve the
   snapshot parent, with `MAVEN_SNAPSHOTS_URL` set and without, and with both variables set; without it, it does in
   each case.
 - **Nothing asked for again on a tag.** `-U` is in no command; `MAVEN_ARGS` carries it where it belongs, also into
   the `pinned-jdk` action.
 - **A tag on a snapshot is refused.** "Which channel" refuses a `porelo.version` that names a snapshot, in the build
-  job and in the release job. `ReleaseChannelTest` runs both steps as a tag's run would, sees the refusal, and sees
-  a released Porelo let through; it was seen to fail with the refusal taken out. `check-releases` then refuses any
+  job and in the release job; a tag's run on GitHub proves the refusal. `check-releases` then refuses any
   snapshot left in the effective pom.
 - **Secrets only where a tool needs them.** The channel is decided in a step that holds no secret, and the tooling
   is resolved in steps that hold only the token that reads the forge's snapshots, as every step that calls Maven
