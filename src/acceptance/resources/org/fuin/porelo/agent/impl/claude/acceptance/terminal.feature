@@ -90,7 +90,7 @@ Feature: What a person sees with this agent, before there is any credential
         Then within 30 seconds this script exits zero:
             """
             screen=$(podman exec --user root "$(porelo task status nomem --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
-            printf '%s\n' "$screen" | grep -qE 'Auto-memory +false' && exit 0
+            printf '%s\n' "$screen" | grep -qE 'Auto-memory +off' && exit 0
             printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1
             """

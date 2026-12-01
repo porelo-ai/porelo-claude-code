@@ -127,7 +127,7 @@ class ClaudeContainerSetupTest {
     void keepsNoMemoryOfItsOwnInATask() {
 
         // Measured on 2.1.292: before, /memory said "Auto-memory true"; with this in the
-        // settings' env it says false, and Enter on that menu entry leaves it false.
+        // settings' env it says false (off on 2.1.326), and Enter on that menu entry leaves it so.
         final Map<?, ?> settings = parse(named(ClaudeSettings.FILE, "oauth"));
 
         assertThat(((Map<?, ?>) settings.get("env")).get("CLAUDE_CODE_DISABLE_AUTO_MEMORY"))

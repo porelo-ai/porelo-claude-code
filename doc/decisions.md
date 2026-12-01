@@ -134,7 +134,8 @@ unseen.
 
 **Measured on Claude Code 2.1.292** in a task: as shipped before, `/memory` shows *"Auto-memory
 true"*. With `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the `env` of the container's `settings.json` it
-shows *"false"*, and Enter on that menu entry leaves it false and the file unchanged.
+shows *"false"*, and Enter on that menu entry leaves it false and the file unchanged. Claude Code
+2.1.326 shows the same switch as *"off"*.
 
 - **Not `autoMemoryEnabled: false`**, which turns it off too, but is the setting the `/memory` menu
   writes, so the agent could switch it back on.
