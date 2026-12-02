@@ -48,7 +48,7 @@ jobs:
         name: Build and unit tests
         # Pinned to the oldest glibc it must run against, because a native image links it dynamically.
         runs-on: ubuntu-24.04
-        timeout-minutes: 35
+        timeout-minutes: 60
         steps:
             # Every commit, so a pushed range is read from this checkout.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,6 +120,33 @@ jobs:
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main \
                       check-commits "$start..$GITHUB_SHA"
 
+            # The publisher is asked only when a pin moved against the base this is built on; without a base it is asked.
+            - name: Whether a pin moved
+              id: pins
+              if: env.PUBLISH_ONLY != 'true'
+              env:
+                  EVENT: ${{ github.event_name }}
+                  PUSH_BEFORE: ${{ github.event.before }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: |
+                  set -euo pipefail
+                  pins() { # <commit>: every line that holds a pin, the definition's and the properties it is filtered from
+                      git show "$1:pom.xml" | grep -E '<(agent\.(cli|helper)\.(version|sha256)|porelo\.release\.[^>]*)>' || return 1
+                      git show "$1:src/main/resources/agent/claude.yaml" | grep -E '^ *(- )?(url|sha256|version):' || return 1
+                  }
+                  case "$EVENT" in
+                      push) base=$PUSH_BEFORE ;;
+                      pull_request) base=$BASE_SHA ;;
+                      *) base= ;;
+                  esac
+                  moved=yes
+                  is=$(pins HEAD) || { echo "::error::this commit names no pin"; exit 1; }
+                  if [ -n "$base" ] && was=$(pins "$base" 2> /dev/null); then
+                      [ "$was" != "$is" ] || moved=no
+                  fi
+                  echo "pins moved: $moved (base ${base:-none})"
+                  echo "moved=$moved" >> "$GITHUB_OUTPUT"
+
             # A bump that forgets the digest builds, tests and packages green, and fails at an image build on.
             # The job's token on GitHub, so its API answers the check; empty elsewhere, since a forge's runner puts
             # its own token into GITHUB_TOKEN for every step, and the check would hand it to GitHub.
@@ -127,7 +154,8 @@ jobs:
               if: env.PUBLISH_ONLY != 'true'
               env:
                   GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
-              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin
+                  OFFLINE: ${{ steps.pins.outputs.moved == 'no' && '--offline' || '' }}
+              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin ${OFFLINE:+"$OFFLINE"}
 
             # What every workflow step runs is pinned, and Dependabot moves the pins: the shared rule, refused
             # here when broken - a tag, a version-name JDK action, a pin without its exact release.
@@ -140,21 +168,33 @@ jobs:
               if: env.PUBLISH_ONLY != 'true'
               run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-providers .
 
-            # What the native build and the package checks run, where the runner's image lacks it: the local Forgejo's
-            # image carries no rpm. Installed from the distribution's signed archive by way of the Actions cache.
+            - name: No fetch past the shared scripts
+              if: env.PUBLISH_ONLY != 'true'
+              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-fetches .
+
+            # What the native build and the package checks run, where the runner's image lacks it: the part of the pinned
+            # list that is not installed, so a pin never downgrades what the image ships.
             - name: The tools the packages are built and read with
               id: tools
               run: |
                   set -euo pipefail
-                  missing=()
-                  for tool in gcc:gcc rpm:rpm dpkg-deb:dpkg; do
-                      command -v "${tool%%:*}" > /dev/null || missing+=("${tool#*:}")
+                  lacks=no
+                  for tool in gcc rpm dpkg-deb; do
+                      command -v "$tool" > /dev/null || lacks=yes
                   done
-                  dpkg-query -W -f='${Status}' zlib1g-dev 2> /dev/null | grep -q 'ok installed' || missing+=(zlib1g-dev)
-                  echo "missing=${missing[*]}" >> "$GITHUB_OUTPUT"
+                  dpkg-query -W -f='${db:Status-Status}\n' zlib1g-dev 2> /dev/null | grep -qx installed || lacks=yes
+                  if [ "$lacks" = no ]; then
+                      exit 0
+                  fi
+                  missing=
+                  while IFS= read -r pin; do
+                      dpkg-query -W -f='${db:Status-Status}\n' "${pin%%=*}" 2> /dev/null | grep -qx installed \
+                          || missing+="$pin "
+                  done < packages/ubuntu-24.04.list
+                  echo "missing=$missing" >> "$GITHUB_OUTPUT"
 
             - if: steps.tools.outputs.missing != ''
-              uses: ./.github/actions/runner-apt
+              uses: ./.github/actions/porelo-fetch/packages
               with:
                   packages: ${{ steps.tools.outputs.missing }}
 
@@ -262,8 +302,8 @@ jobs:
                   # A published release is never replaced, as on Central. Fetched to a file, so an index that
                   # cannot be read stops the release rather than reading as "not published".
                   if [ "$CHANNEL" = releases ]; then
-                      curl -sfL --retry 5 --retry-all-errors -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
-                          || { echo "::error::the release index could not be read, so whether this release is published is unknown"; exit 1; }
+                      pinned_retry --attempt 60 "the release index" \
+                          curl -sSfL --connect-timeout 30 -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
                       if grep -qF "Filename: pool/main/p/porelo-agent-claude/$(basename target/*.deb)" target/published-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -278,6 +318,17 @@ jobs:
                   for p in target/*.cdx.json; do art_put "$p" "porelo-dist-deb/pool/main/p/porelo-agent-claude/"; done
                   for p in target/*.cdx.json; do art_put "$p" "porelo-dist-rpm/${CHANNEL}/"; done
 
+            - name: The second copies of what is pinned
+              if: vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              env:
+                  JF_URL: ${{ vars.JF_URL }}
+                  JF_ACCESS_TOKEN: ${{ secrets.JF_ACCESS_TOKEN }}
+              run: |
+                  set -eu
+                  [ -n "${JF_URL:-}" ] || { echo "::error::variable JF_URL is not set"; exit 1; }
+                  [ -n "${JF_ACCESS_TOKEN:+set}" ] || { echo "::error::secret JF_ACCESS_TOKEN is not set"; exit 1; }
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main pinned-mirror
+
             # Uploaded is not installable.
             - name: The package is indexed, not merely stored
               if: vars.PORELO_PUBLISH == 'true' && (github.event_name == 'push' || env.PUBLISH_ONLY == 'true') && github.ref == 'refs/heads/main'
@@ -286,12 +337,14 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
+                  . .github/actions/porelo-fetch/pinned.sh
                   tries=0
                   # -L: Artifactory answers a file with a redirect to its cloud storage, and without it the
                   # body is empty - every package then reads as "not indexed" although it is.
                   while [ "$tries" -lt 20 ]; do
-                      if curl -sfL --retry 5 --retry-all-errors "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
-                          | grep -q "Package: porelo-agent-claude"; then
+                      pinned_retry --attempt 60 "the Debian index" \
+                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      if grep -q "Package: porelo-agent-claude" target/channel-index; then
                           echo "  OK    the Debian index lists porelo-agent-claude"
                           exit 0
                       fi
@@ -450,7 +503,7 @@ jobs:
     release:
         name: Publish the release
         runs-on: ubuntu-26.04
-        timeout-minutes: 15
+        timeout-minutes: 30
         needs: [build, acceptance]
         if: vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
 
@@ -506,8 +559,8 @@ jobs:
                   # A published release is never replaced, as on Central. Fetched to a file, so an index that
                   # cannot be read stops the release rather than reading as "not published".
                   if [ "$CHANNEL" = releases ]; then
-                      curl -sfL --retry 5 --retry-all-errors -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
-                          || { echo "::error::the release index could not be read, so whether this release is published is unknown"; exit 1; }
+                      pinned_retry --attempt 60 "the release index" \
+                          curl -sSfL --connect-timeout 30 -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
                       if grep -qF "Filename: pool/main/p/porelo-agent-claude/$(basename target/*.deb)" target/published-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -529,12 +582,14 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
+                  . .github/actions/porelo-fetch/pinned.sh
                   tries=0
                   # -L: Artifactory answers a file with a redirect to its cloud storage, and without it the
                   # body is empty - every package then reads as "not indexed" although it is.
                   while [ "$tries" -lt 20 ]; do
-                      if curl -sfL --retry 5 --retry-all-errors "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
-                          | grep -q "Package: porelo-agent-claude"; then
+                      pinned_retry --attempt 60 "the Debian index" \
+                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      if grep -q "Package: porelo-agent-claude" target/channel-index; then
                           echo "  OK    the Debian index lists porelo-agent-claude"
                           exit 0
                       fi

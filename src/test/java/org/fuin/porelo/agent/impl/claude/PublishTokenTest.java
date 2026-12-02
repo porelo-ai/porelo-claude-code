@@ -23,7 +23,6 @@ class PublishTokenTest {
 
     private static final String TOKEN = "tok-3f9c1e7a-never-on-disk";
 
-    /** Records its arguments, and whether the config it was handed carries the token. */
     private static final String CURL =
             """
             #!/bin/bash
@@ -46,12 +45,16 @@ class PublishTokenTest {
             else
                 echo none >> "$HOME/auth"
             fi
+            if [ -n "${HANGS_FIRST:-}" ] && [ ! -e "$HOME/hung" ]; then
+                touch "$HOME/hung"
+                sleep 20
+            fi
+            [ -z "${REFUSES:-}" ] || exit 22
             """;
 
     @Test
     void theTokenReachesCurlOnStandardInputAndTouchesNoFile(@TempDir final Path dir)
             throws Exception {
-
         final Path runnerTemp = Files.createDirectories(dir.resolve("runner-temp"));
         Files.writeString(dir.resolve("package.deb"), "bytes");
 
@@ -84,8 +87,53 @@ class PublishTokenTest {
     }
 
     @Test
-    void aMissingTokenIsRefusedBeforeAnyCall(@TempDir final Path dir) throws Exception {
+    void anUploadThatHangsIsEndedAndTriedAgainWithTheToken(@TempDir final Path dir)
+            throws Exception {
+        Files.writeString(dir.resolve("package.deb"), "bytes");
 
+        final Result run =
+                run(
+                        dir,
+                        """
+                        . .github/scripts/artifactory.sh
+                        pinned_pause() { echo 0; }
+                        art_login
+                        art_put package.deb porelo-dist-deb/pool/
+                        """,
+                        Map.of("JF_ACCESS_TOKEN", TOKEN, "ART_ATTEMPT", "1", "HANGS_FIRST", "yes"));
+
+        assertThat(run.exit()).as("exit of the upload:%n%s", run.output()).isZero();
+        assertThat(Files.readAllLines(dir.resolve("auth")))
+                .as("the token on standard input of both attempts")
+                .containsExactly("stdin-token", "stdin-token");
+    }
+
+    @Test
+    void anUploadThatIsRefusedOnEveryAttemptFailsTheStep(@TempDir final Path dir) throws Exception {
+        Files.writeString(dir.resolve("package.deb"), "bytes");
+
+        final Result run =
+                run(
+                        dir,
+                        """
+                        set -x
+                        . .github/scripts/artifactory.sh
+                        pinned_pause() { [ "$1" -lt 3 ] && echo 0; }
+                        art_login
+                        art_put package.deb porelo-dist-deb/pool/
+                        echo went-on
+                        """,
+                        Map.of("JF_ACCESS_TOKEN", TOKEN, "REFUSES", "yes"));
+
+        assertThat(run.exit()).as("exit of the upload:%n%s", run.output()).isNotZero();
+        assertThat(run.output())
+                .as("the step's output: ended there, without the token")
+                .doesNotContain("+ echo went-on", TOKEN);
+        assertThat(Files.readAllLines(dir.resolve("calls"))).as("attempts").hasSize(3);
+    }
+
+    @Test
+    void aMissingTokenIsRefusedBeforeAnyCall(@TempDir final Path dir) throws Exception {
         final Result run =
                 run(
                         dir,
@@ -103,7 +151,6 @@ class PublishTokenTest {
 
     private record Result(int exit, String output) {}
 
-    /** Runs the script with bash -e in a directory holding the helper and the stand-in curl. */
     private static Result run(final Path dir, final String script, final Map<String, String> env)
             throws IOException, InterruptedException {
         final Path bin = Files.createDirectories(dir.resolve("bin"));
@@ -112,6 +159,8 @@ class PublishTokenTest {
         Files.setPosixFilePermissions(curl, PosixFilePermissions.fromString("rwx------"));
         final Path scripts = Files.createDirectories(dir.resolve(".github/scripts"));
         Files.copy(Path.of(".github/scripts/artifactory.sh"), scripts.resolve("artifactory.sh"));
+        final Path fetch = Files.createDirectories(dir.resolve(".github/actions/porelo-fetch"));
+        Files.copy(Path.of(".github/actions/porelo-fetch/pinned.sh"), fetch.resolve("pinned.sh"));
         final Path step = dir.resolve("step.sh");
         Files.writeString(step, script);
         final Path out = dir.resolve("step.out");

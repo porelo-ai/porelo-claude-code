@@ -32,7 +32,7 @@ runs:
               SHA256: ${{ steps.pin.outputs.sha256 }}
           run: |
               set -eu
-              . "$GITHUB_ACTION_PATH/../pinned-jdk/pinned.sh"
+              . "$GITHUB_ACTION_PATH/../porelo-fetch/pinned.sh"
               pinned_fetch "https://github.com/mvdan/sh/releases/download/v$VERSION/shfmt_v${VERSION}_linux_amd64" \
                   "$SHA256" "$HOME/.cache/porelo-pinned/shfmt/shfmt"
               mkdir -p "$RUNNER_TEMP/bin"

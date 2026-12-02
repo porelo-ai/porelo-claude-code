@@ -2,7 +2,7 @@
 # before reaches no download host for it. On a hit and on a miss the file goes through pinned_fetch, which keeps a file
 # that matches its pin and fetches one that does not, so a changed entry is refused and fetched again; a fetch that
 # passed its check is saved at once. GitHub removes an entry nobody read for 7 days, so an old pin's entry goes by
-# itself. Needs pinned.sh of the pinned-jdk action beside it.
+# itself. Needs pinned.sh of the porelo-fetch folder beside it.
 name: Agent CLI download
 description: Restores or fetches the agent's pinned CLI, checked against its sha256, and names the file in its output.
 inputs:
@@ -51,7 +51,7 @@ runs:
               FILE: ${{ steps.pin.outputs.file }}
           run: |
               set -euo pipefail
-              . "$GITHUB_ACTION_PATH/../pinned-jdk/pinned.sh"
+              . "$GITHUB_ACTION_PATH/../porelo-fetch/pinned.sh"
               # Only the pinned file: whatever else an older entry held would only grow this one.
               find "$(dirname "$FILE")" -mindepth 1 -maxdepth 1 ! -name "$(basename "$FILE")" -delete 2> /dev/null || true
               pinned_fetch "$URL" "$SHA256" "$FILE"
