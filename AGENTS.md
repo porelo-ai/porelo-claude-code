@@ -88,8 +88,6 @@ like the shared block, and so is the skill `adapter-building`; what is one adapt
 - **Issues here are in the repository's GitHub Issues**, each named by its reference there
   (`porelo-ai/porelo-claude-code#<number>`); one carried over from the Markdown files keeps its old id (`CC`) as a
   fixed alias.
-- **The tests tagged `documents` run alone with `./mvnw -o -B -s settings.xml -Pdocuments test`**, and
-  `DocumentTestsTaggedTest` fails when a test reads a document without the tag.
 - **Once the vendor publishes a signature, a provenance attestation or a digest through a channel
   with a different operator, verify it in the update job and record it in the bill of materials.**
   Why the CLI is taken on its digest alone until then is in `doc/decisions.md`.

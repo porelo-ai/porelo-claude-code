@@ -230,15 +230,6 @@
 
     <profiles>
 
-        <!-- Runs only the tests that read the repository's documents, for a change to documents.
-             DocumentTestsTaggedTest keeps every such test tagged. -->
-        <profile>
-            <id>documents</id>
-            <properties>
-                <groups>documents</groups>
-            </properties>
-        </profile>
-
         <!-- Requires GraalVM as JAVA_HOME. Produces target/porelo-agent-claude, which is
              installed into the agent directory and started by Porelo on demand. -->
 
