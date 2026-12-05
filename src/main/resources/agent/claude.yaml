@@ -49,6 +49,12 @@ login:
 sandboxed:
     arguments: []
 
+# The command Porelo's commit-msg hook runs in the task for a commit's trailer, the message file's path
+# appended: ClaudeCommitTrailer, a script the setup writes, which prints 'Assisted-by: Claude Code,
+# <model>' for the model the session's transcript names. Through sh, since the file carries no mode.
+commit_trailer:
+    arguments: ["/bin/sh", "/home/agent/.claude/porelo-commit-trailer"]
+
 # How the agent is told what Porelo puts in its task - the mailbox where there is one, /porelo/files and
 # what arrives there. Porelo writes this guide to a read-only file in every task Porelo makes and puts these
 # arguments behind the 'sandboxed' ones, '{file}' standing for its path, on every start, attended or not, a resumed

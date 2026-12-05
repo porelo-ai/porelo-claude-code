@@ -1,7 +1,15 @@
 package org.fuin.porelo.agent.impl.claude;
 
+import java.util.List;
+
 /**
- * The git hook that ends a task's commit message with the trailer naming the model that served it.
+ * The command Porelo's commit-msg hook runs for the trailer naming the model that served a commit.
+ *
+ * <p>The hook runs {@link #arguments()} in the task as the agent user, in the repository's top
+ * folder and with the commit's environment, and appends the message file's path. The command only
+ * reads that file: it prints the trailer lines, and the hook writes them with {@code git
+ * interpret-trailers --if-exists replace} and removes every {@code Co-Authored-By}. A non-zero exit
+ * refuses the commit, and the hook shows what the command wrote to standard error.
  *
  * <p><strong>Only the session knows its model.</strong> Measured on 2.1.311: the setup is told no
  * model, a run may leave it to the CLI's default, {@code attribution.commit} is written literally
@@ -17,26 +25,20 @@ package org.fuin.porelo.agent.impl.claude;
  */
 final class ClaudeCommitTrailer {
 
-    /** The folder git is told to take its hooks from. */
-    static final String HOOKS = "/home/agent/.config/porelo/git-hooks";
-
-    /** The hook itself. */
-    static final String HOOK = HOOKS + "/commit-msg";
+    /** The script, among the agent's own files; the setup writes it without a mode. */
+    static final String COMMAND = "/home/agent/.claude/porelo-commit-trailer";
 
     private static final String SCRIPT =
             """
             #!/bin/sh
-            # Ends a task's commit message with the trailer naming the model that served the session.
+            # Prints the trailer naming the model that served the session, for Porelo's commit-msg
+            # hook; reads the message file the hook names and never writes it.
             set -eu
             msg=$1
-            rc=0
-            grep -v -i '^co-authored-by:.*<noreply@anthropic\\.com>' "$msg" >"$msg.porelo" || rc=$?
-            if [ "$rc" -gt 1 ]; then
-                exit "$rc"
-            fi
-            mv "$msg.porelo" "$msg"
-            # What git keeps once it strips comments and the verbose diff: nothing, and git aborts.
-            if ! sed '/^# -* >8 -*$/,$d; /^#/d' "$msg" | grep -q '[^[:space:]]'; then
+            # What git keeps once it strips comments and the verbose diff, and the hook every
+            # Co-Authored-By, whichever it does first: nothing, and git aborts.
+            if ! sed '/^# -* >8 -*$/,$d; /^#/d' "$msg" | grep -v -i '^co-authored-by:' |
+                grep -q '[^[:space:]]'; then
                 exit 0
             fi
             projects=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects
@@ -78,18 +80,18 @@ final class ClaudeCommitTrailer {
                 model=
             fi
             if [ -z "$model" ]; then
-                # Kept only when every Assisted-by trailer names a tool and a plain model.
+                # Kept, by printing nothing, only when every Assisted-by trailer names a tool and a
+                # plain model.
                 written=$(git interpret-trailers --parse "$msg" | grep '^Assisted-by: ' || true)
                 if [ -n "$written" ] && ! printf '%s\\n' "$written" |
                     grep -q -v -E '^Assisted-by: [^,]+, [A-Za-z0-9._/:@-]+$'; then
                     exit 0
                 fi
-                echo "commit-msg: $why; end the message with 'Assisted-by: Claude Code, <model>'" \\
-                    "yourself" >&2
+                echo "porelo-commit-trailer: $why; end the message with" \\
+                    "'Assisted-by: Claude Code, <model>' yourself" >&2
                 exit 1
             fi
-            git interpret-trailers --in-place --if-exists replace \\
-                --trailer "Assisted-by: Claude Code, $model" "$msg"
+            printf 'Assisted-by: Claude Code, %s\\n' "$model"
             """;
 
     private ClaudeCommitTrailer() {
@@ -97,7 +99,7 @@ final class ClaudeCommitTrailer {
     }
 
     /**
-     * Returns the hook's script.
+     * Returns the command's script.
      *
      * @return File content.
      */
@@ -106,24 +108,13 @@ final class ClaudeCommitTrailer {
     }
 
     /**
-     * Returns the command that makes the hook one git runs.
+     * Returns the command line Porelo's hook runs, before the message file's path it appends.
      *
-     * <p>A file the setup writes carries no mode, and git skips a hook that is not executable, so
-     * the session's start makes it one before the agent's first turn.
+     * <p>Through {@code sh}, since a file the setup writes carries no mode.
      *
-     * @return Shell command.
+     * @return Absolute arguments inside the task container.
      */
-    static String installCommand() {
-        return installCommand(HOOKS);
-    }
-
-    /**
-     * Returns the command that makes the hook in a given folder one git runs.
-     *
-     * @param hooks The folder that holds the hook.
-     * @return Shell command.
-     */
-    static String installCommand(final String hooks) {
-        return "chmod +x " + hooks + "/commit-msg && git config --global core.hooksPath " + hooks;
+    static List<String> arguments() {
+        return List.of("/bin/sh", COMMAND);
     }
 }

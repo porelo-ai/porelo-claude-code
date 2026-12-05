@@ -108,7 +108,8 @@ Feature: A task authenticates without ever holding the credential
 
     Scenario: a task's commit names the model that made it, and none of Claude Code's own attribution
         # The shared rules ask for "Assisted-by: <tool>, <model>" and refuse Claude's "Co-Authored-By:". Only the
-        # session knows its model, so the hook reads it from the transcript; the agent is told no trailer at all.
+        # session knows its model, so Porelo's commit hook runs the adapter's command, which reads it from the
+        # transcript; the agent is told no trailer at all.
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "PORELO_E2E_OPENROUTER_API_KEY" as "openrouter" of kind "api-key"
         And a project called "trailer" of class "guarded" with a file in it

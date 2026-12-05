@@ -165,28 +165,20 @@ class ClaudeContainerSetupTest {
     }
 
     @Test
-    void makesTheTrailerHookOneGitRunsBeforeTheFirstTurn() {
+    void writesTheTrailerCommandAndChangesNoGitSetting() {
 
-        // A file the setup writes has no mode, and git skips a hook that is not executable.
-        final Map<?, ?> hooks = (Map<?, ?>) parse(named(ClaudeSettings.FILE, "oauth")).get("hooks");
-
-        assertThat(hooks.get("SessionStart"))
-                .as("the session's start makes the hook executable and points git at it")
-                .isEqualTo(
-                        List.of(
-                                Map.of(
-                                        "hooks",
-                                        List.of(
-                                                Map.of(
-                                                        "type",
-                                                        "command",
-                                                        "command",
-                                                        ClaudeCommitTrailer.installCommand())))));
-        assertThat(ClaudeCommitTrailer.installCommand())
-                .contains("chmod +x " + ClaudeCommitTrailer.HOOK)
-                .contains("core.hooksPath " + ClaudeCommitTrailer.HOOKS);
-        assertThat(named(ClaudeCommitTrailer.HOOK, "oauth").content())
+        assertThat(named(ClaudeCommitTrailer.COMMAND, "oauth").content())
+                .as("the command Porelo's commit hook runs lies among the agent's files")
                 .isEqualTo(ClaudeCommitTrailer.script());
+        assertThat(ClaudeCommitTrailer.arguments())
+                .as("run through sh, since the file carries no mode")
+                .containsExactly("/bin/sh", ClaudeCommitTrailer.COMMAND);
+        assertThat(new ClaudeAgent().definition().commitTrailerArguments())
+                .as("the definition names to Porelo's hook the command the setup writes")
+                .isEqualTo(ClaudeCommitTrailer.arguments());
+        assertThat(parse(named(ClaudeSettings.FILE, "oauth")).containsKey("hooks"))
+                .as("no session hook installs a git hook or changes git's settings")
+                .isFalse();
     }
 
     @Test
@@ -206,7 +198,7 @@ class ClaudeContainerSetupTest {
         for (final String kind : List.of("api-key", "oauth")) {
             assertThat(paths(files(kind)))
                     .containsExactlyInAnyOrder(
-                            ClaudeFirstRun.FILE, ClaudeSettings.FILE, ClaudeCommitTrailer.HOOK);
+                            ClaudeFirstRun.FILE, ClaudeSettings.FILE, ClaudeCommitTrailer.COMMAND);
         }
     }
 

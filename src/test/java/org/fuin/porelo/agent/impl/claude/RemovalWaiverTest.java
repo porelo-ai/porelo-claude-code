@@ -33,9 +33,11 @@ class RemovalWaiverTest {
 
         // Measured in the binary: a PermissionRequest hook makes the waiver have no effect.
         for (final int subagents : new int[] {0, 2}) {
-            assertThat(section(subagents, "hooks"))
-                    .as("the settings' hooks, with %d subagents allowed", subagents)
-                    .doesNotContain("PermissionRequest");
+            final Object hooks =
+                    ((Map<?, ?>) Json.parse(ClaudeSettings.document(subagents))).get("hooks");
+            assertThat(hooks instanceof Map<?, ?> map && map.containsKey("PermissionRequest"))
+                    .as("a PermissionRequest hook, with %d subagents allowed", subagents)
+                    .isFalse();
         }
     }
 

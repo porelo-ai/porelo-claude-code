@@ -17,7 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Tests for {@link ClaudeCommitTrailer}: the hook as git runs it, on a real commit.
+ * Tests for {@link ClaudeCommitTrailer}: the command as Porelo's commit hook runs it, on a real
+ * commit.
+ *
+ * <p>{@link #HOOK} stands in for Porelo's hook as agreed with it: it removes every {@code
+ * Co-Authored-By}, runs the command with the message file's path appended, refuses the commit on a
+ * non-zero exit and writes the printed lines with {@code git interpret-trailers --if-exists
+ * replace}.
  *
  * <p>The harm guarded: a task's commit that leaves with Claude's own {@code Co-Authored-By:} or
  * without the {@code Assisted-by:} trailer the shared rules ask for, or with a trailer that names a
@@ -27,16 +33,45 @@ class ClaudeCommitTrailerTest {
 
     private static final String SESSION = "0b6a3c3e-1f0e-4d55-9a57-2a8f0c3b7d11";
 
+    private static final String HOOK =
+            """
+            #!/bin/sh
+            set -eu
+            msg=$1
+            rc=0
+            grep -v -i '^co-authored-by:' "$msg" >"$msg.hook" || rc=$?
+            if [ "$rc" -gt 1 ]; then
+                exit "$rc"
+            fi
+            mv "$msg.hook" "$msg"
+            lines=$(/bin/sh "$PORELO_TEST_COMMAND" "$msg")
+            set --
+            while IFS= read -r line; do
+                if [ -n "$line" ]; then
+                    set -- "$@" --trailer "$line"
+                fi
+            done <<EOF
+            $lines
+            EOF
+            if [ "$#" -gt 0 ]; then
+                git interpret-trailers --in-place --if-exists replace "$@" "$msg"
+            fi
+            """;
+
     @TempDir Path home;
 
     private Path repository;
     private Path projects;
+    private Path command;
 
     @BeforeEach
     void prepare() throws Exception {
+        command =
+                Files.writeString(
+                        home.resolve("porelo-commit-trailer"), ClaudeCommitTrailer.script());
         final Path hooks = Files.createDirectories(home.resolve("hooks"));
         final Path hook = hooks.resolve("commit-msg");
-        Files.writeString(hook, ClaudeCommitTrailer.script());
+        Files.writeString(hook, HOOK);
         assertThat(hook.toFile().setExecutable(true))
                 .as("the hook can be made executable")
                 .isTrue();
@@ -136,7 +171,7 @@ class ClaudeCommitTrailerTest {
                 .isNotZero();
         assertThat(result.output())
                 .as("git aborts it, not the hook")
-                .doesNotContain("commit-msg:")
+                .doesNotContain("porelo-commit-trailer:")
                 .contains("empty");
         assertThat(commits()).as("nothing was committed").isZero();
     }
@@ -207,44 +242,62 @@ class ClaudeCommitTrailerTest {
     }
 
     @Test
-    void makesTheHookExecutableAndOneGitRuns() throws Exception {
+    void printsNothingForAMessageOfCommentsAndCoAuthorsAlone() throws Exception {
 
-        // The setup writes files without a mode; this is what makes the hook count.
-        final Path hooks = Files.createDirectories(home.resolve("installed"));
-        final Path hook = Files.writeString(hooks.resolve("commit-msg"), "#!/bin/sh\n");
-        final Path config = home.resolve("global-config");
+        // Whether the hook removes Co-Authored-By before or after the command, git must still find
+        // the message empty and abort.
+        transcript(SESSION, Instant.parse("2026-11-07T10:00:00Z"), "claude-opus-5-5");
+        final Path file =
+                Files.writeString(
+                        home.resolve("message.txt"),
+                        "# Please enter the commit message for your changes.\n"
+                                + "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n");
+
         final ProcessBuilder builder =
-                new ProcessBuilder("sh", "-c", ClaudeCommitTrailer.installCommand(hooks.toString()))
-                        .redirectErrorStream(true);
-        builder.environment().put("GIT_CONFIG_GLOBAL", config.toString());
+                new ProcessBuilder("/bin/sh", command.toString(), file.toString())
+                        .directory(repository.toFile());
+        builder.environment()
+                .keySet()
+                .removeIf(k -> k.startsWith("CLAUDE") || k.startsWith("GIT_"));
+        builder.environment().put("HOME", home.toString());
+        builder.environment().put("CLAUDE_CODE_SESSION_ID", SESSION);
         final Process process = builder.start();
-        final String output =
+        final String printed =
                 new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(process.waitFor(30, TimeUnit.SECONDS)).as("the command ended").isTrue();
 
-        assertThat(process.exitValue()).as("the command succeeds: %s", output).isZero();
-        assertThat(Files.isExecutable(hook)).as("git runs only an executable hook").isTrue();
-        final ProcessBuilder read =
-                new ProcessBuilder("git", "config", "--global", "--get", "core.hooksPath")
-                        .redirectErrorStream(true);
-        read.environment().put("GIT_CONFIG_GLOBAL", config.toString());
-        final Process asked = read.start();
-        final String hooksPath =
-                new String(asked.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-        assertThat(asked.waitFor(30, TimeUnit.SECONDS)).as("git ended").isTrue();
-        assertThat(hooksPath).as("git is pointed at the hook's folder").isEqualTo(hooks.toString());
+        assertThat(process.exitValue()).as("the command does not refuse").isZero();
+        assertThat(printed).as("no trailer that would fill an empty message").isEmpty();
     }
 
     @Test
-    void installsTheHookTheSetupWrites() {
+    void printsTheTrailerAndLeavesTheMessageFileAsItWas() throws Exception {
 
-        assertThat(ClaudeCommitTrailer.HOOK)
-                .as("the hook lies in the agent's home, where the setup writes it")
-                .isEqualTo("/home/agent/.config/porelo/git-hooks/commit-msg");
-        assertThat(ClaudeCommitTrailer.installCommand())
-                .as("the session's start installs the folder the hook lies in")
-                .isEqualTo(
-                        ClaudeCommitTrailer.installCommand("/home/agent/.config/porelo/git-hooks"));
+        transcript(SESSION, Instant.parse("2026-11-07T10:00:00Z"), "claude-opus-5-5");
+        final String message =
+                "Change a\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n";
+        final Path file = Files.writeString(home.resolve("message.txt"), message);
+
+        final ProcessBuilder builder =
+                new ProcessBuilder("/bin/sh", command.toString(), file.toString())
+                        .directory(repository.toFile());
+        builder.environment()
+                .keySet()
+                .removeIf(k -> k.startsWith("CLAUDE") || k.startsWith("GIT_"));
+        builder.environment().put("HOME", home.toString());
+        builder.environment().put("CLAUDE_CODE_SESSION_ID", SESSION);
+        final Process process = builder.start();
+        final String printed =
+                new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(process.waitFor(30, TimeUnit.SECONDS)).as("the command ended").isTrue();
+
+        assertThat(process.exitValue()).as("the command succeeds").isZero();
+        assertThat(printed)
+                .as("one trailer line, for the hook to write")
+                .isEqualTo("Assisted-by: Claude Code, claude-opus-5-5\n");
+        assertThat(Files.readString(file))
+                .as("the hook, not the command, changes the message")
+                .isEqualTo(message);
     }
 
     @Test
@@ -447,6 +500,7 @@ class ClaudeCommitTrailerTest {
         env.put("GIT_CONFIG_GLOBAL", "/dev/null");
         env.put("GIT_CONFIG_NOSYSTEM", "1");
         env.put("LC_ALL", "C");
+        env.put("PORELO_TEST_COMMAND", this.command.toString());
         if (session != null) {
             env.put("CLAUDE_CODE_SESSION_ID", session);
         }
