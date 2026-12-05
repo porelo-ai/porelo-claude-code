@@ -416,7 +416,7 @@ tooling. A tag's build takes none of them.
 
 A forge's own registry holds only what its organization publishes, so the `upstream` profile reads every other Porelo
 snapshot from the repository `MAVEN_UPSTREAM_SNAPSHOTS_URL` names, anonymously: its id has no `<server>`, so the
-forge's token goes to the forge's registry alone, which `UpstreamSnapshotsTest` holds.
+forge's token goes to the forge's registry alone, which porelo-release's `check-upstream-snapshots` holds.
 
 **The exposure:** for one snapshot version, Maven reads the metadata of every repository and takes the newest
 timestamp. Where the forge and the upstream repository both hold the same snapshot version, the upstream one can win,
@@ -480,8 +480,8 @@ SHA-256 before it is read. The setup actions download their tools themselves:
 
 ## What an update takes, and when
 
-Porelo's release tool applies these rules; `UpdateRulesTest`
-fails when this repository stops asking for them.
+Porelo's release tool applies these rules, and its `upstream-version` refuses to run without a minimum age, which this pom sets to three days;
+`UpdateRulesTest` fails when it sets another age or none.
 
 **A release is taken once it is three days old, and still the newest**: `porelo.release.min-age` is
 `3d`. A release withdrawn or patched within days never becomes a pull request, and the people who
