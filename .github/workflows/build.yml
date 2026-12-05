@@ -199,8 +199,9 @@ jobs:
                   packages: ${{ steps.tools.outputs.missing }}
 
             # The packages are what an operator installs, so a build that has not produced them has not proved.
-            # Not -DskipTests: that also skips NativeLinkageCheck and PackageVersionCheck, the tests that
-            # need the binary and the packages it is packed into; only publish_only skips them.
+            # Not -DskipTests: that also skips NativeCpuCheck, check-linkage, check-package-version and the
+            # package checks, which need the binary and the packages it is packed into; only publish_only
+            # skips them.
             - name: Native binary and packages
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}

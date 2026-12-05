@@ -267,7 +267,7 @@ jobs:
                       echo "STOP=Claude Code $VERSION no longer names what the reg.exe stand-in answers:$missing" >> "$GITHUB_ENV"
                   fi
 
-            # Not -DskipTests: that also skips NativeLinkageCheck, the one test that needs the binary.
+            # Not -DskipTests: that also skips NativeCpuCheck and check-linkage, the checks that need the binary.
             - name: Native binary and packages
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
