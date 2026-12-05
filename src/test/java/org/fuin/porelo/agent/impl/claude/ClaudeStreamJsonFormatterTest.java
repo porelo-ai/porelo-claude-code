@@ -435,6 +435,15 @@ class ClaudeStreamJsonFormatterTest {
                         + "}]}}");
     }
 
+    @Test
+    void aResultSplitByAUnicodeLineBreakSaysItHasMoreLines() {
+
+        assertThat(result("\"echo marker\\u2028echo hidden\"", false))
+                .as("the first line shown, and the count says there is more")
+                .contains("echo marker", "(2 lines)")
+                .doesNotContain("echo hidden");
+    }
+
     private String result(String content, boolean failed) {
         return formatter.format(
                 "{\"type\":\"user\",\"message\":{\"content\":[{\"tool_use_id\":\"c\","

@@ -1,8 +1,15 @@
 package org.fuin.porelo.agent.impl.claude;
 
+import static java.util.Objects.requireNonNullElse;
+import static org.fuin.porelo.agent.support.LogText.cut;
+import static org.fuin.porelo.agent.support.LogText.firstLine;
+import static org.fuin.porelo.agent.support.LogText.marked;
+import static org.fuin.porelo.agent.support.LogText.oneLine;
+
 import java.util.List;
 import java.util.Map;
 import org.fuin.porelo.agent.api.LogFormatter;
+import org.fuin.porelo.agent.support.LogText.TrueText;
 import org.fuin.porelo.wire.Json;
 import org.jspecify.annotations.Nullable;
 
@@ -43,9 +50,6 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
 
     /** Prefixes a line the formatter recognised but could not read, so it is visibly not prose. */
     private static final String UNREADABLE = "[unreadable] ";
-
-    /** How much of a text the log shows, in code points. */
-    private static final int SAID_LIMIT = 300;
 
     @Override
     public @Nullable String format(String line) {
@@ -153,8 +157,8 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
                         || failure(event.get("outcome"))
                         || event.get("patch") instanceof Map<?, ?> patch
                                 && failure(patch.get("status"))
-                        || marked(event.get("is_error"))
-                        || marked(event.get("isError"))
+                        || marked(event.get("is_error"), TrueText.EXACT)
+                        || marked(event.get("isError"), TrueText.EXACT)
                         || carries(event.get("error"));
         final boolean warning =
                 names(event.get("type"), "warn")
@@ -182,10 +186,6 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
     private static boolean failure(@Nullable Object status) {
         return status instanceof String text
                 && FAILED.contains(text.strip().toLowerCase(java.util.Locale.ROOT));
-    }
-
-    private static boolean marked(@Nullable Object value) {
-        return Boolean.TRUE.equals(value) || "true".equals(value);
     }
 
     /**
@@ -227,16 +227,6 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
 
     private static @Nullable String text(@Nullable Object value) {
         return value instanceof String text && !text.isBlank() ? text.strip() : null;
-    }
-
-    /**
-     * Folds what an event says onto one line, so a line break in it - a Unicode separator included
-     * - cannot pass for a line of the log, and drops the invisible marks that turn text around.
-     */
-    private static String oneLine(String text) {
-        return text.replaceAll("\\p{Cf}", "")
-                .replaceAll("[\\s\\u0085\\u2028\\u2029]+", " ")
-                .strip();
     }
 
     private @Nullable String text(Map<?, ?> event, String prefix, String line) {
@@ -338,7 +328,7 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
     private static @Nullable String keyInput(Map<?, ?> input, List<String> keys) {
         for (final String key : keys) {
             if (text(input.get(key)) instanceof String value) {
-                return firstLine(value);
+                return requireNonNullElse(firstLine(value), value.strip());
             }
         }
         return null;
@@ -350,7 +340,10 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
      */
     private static String outcome(Map<?, ?> block) {
         final String failed =
-                marked(block.get("is_error")) || marked(block.get("isError")) ? "[failed] " : "";
+                marked(block.get("is_error"), TrueText.EXACT)
+                                || marked(block.get("isError"), TrueText.EXACT)
+                        ? "[failed] "
+                        : "";
         final StringBuilder text = new StringBuilder();
         final java.util.Map<String, Integer> other = new java.util.LinkedHashMap<>();
         if (block.get("content") instanceof String value) {
@@ -373,14 +366,15 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
                                 oneLine(
                                         String.join(
                                                 " | ",
-                                                said.lines()
+                                                java.util.Arrays.stream(said.split("\\R"))
                                                         .filter(l -> !l.isBlank())
                                                         .limit(FAILURE_LINES)
                                                         .map(String::strip)
                                                         .toList())));
             }
-            final long lines = said.lines().count();
-            return cut(oneLine(firstLine(said)))
+            // Split as LogText.firstLine splits, so a Unicode line break is counted too.
+            final long lines = said.split("\\R").length;
+            return cut(oneLine(requireNonNullElse(firstLine(said), said.strip())))
                     + (lines > 1 ? " (" + count(lines, "line") + ")" : "");
         }
         if (!other.isEmpty()) {
@@ -402,19 +396,7 @@ public class ClaudeStreamJsonFormatter implements LogFormatter {
         return cut(oneLine(name.replaceAll("[\\[\\]]", " ")));
     }
 
-    /** The first line of a text that is not blank; the text itself when it has none. */
-    private static String firstLine(String text) {
-        return text.lines().filter(l -> !l.isBlank()).findFirst().orElse(text).strip();
-    }
-
     private static String count(long n, String thing) {
         return n + " " + thing + (n == 1 ? "" : "s");
-    }
-
-    /** Cuts a text on a code point, so no half of a pair reaches the log. */
-    static String cut(String text) {
-        return text.codePointCount(0, text.length()) > SAID_LIMIT
-                ? text.substring(0, text.offsetByCodePoints(0, SAID_LIMIT)) + "…"
-                : text;
     }
 }

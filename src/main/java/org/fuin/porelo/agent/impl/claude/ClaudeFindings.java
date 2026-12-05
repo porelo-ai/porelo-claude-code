@@ -2,7 +2,6 @@ package org.fuin.porelo.agent.impl.claude;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -17,8 +16,7 @@ import org.fuin.porelo.agent.api.Finding;
 import org.fuin.porelo.agent.api.Finding.Kind;
 import org.fuin.porelo.agent.api.Finding.SignedIn;
 import org.fuin.porelo.agent.api.Finding.What;
-import org.fuin.porelo.wire.Json;
-import org.fuin.porelo.wire.JsonException;
+import org.fuin.porelo.agent.support.ConfigJsonFile;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -78,14 +76,14 @@ final class ClaudeFindings implements Finder {
                     new Finding(What.CONFIGURATION, directory.toString(), null, null, null, null));
         }
 
-        final JsonFile settings = JsonFile.read(directory.resolve(SETTINGS_FILE));
+        final ConfigJsonFile settings = ConfigJsonFile.read(directory.resolve(SETTINGS_FILE));
         final Map<?, ?> env = settings.get("env") instanceof Map<?, ?> map ? map : Map.of();
         final Routes routes = routes(settings, env);
 
         if (mayExist(managedSettings)) {
             findings.add(cannotSay(managedSettings));
         }
-        if (settings.state() == JsonFile.State.UNREADABLE) {
+        if (settings.state() == ConfigJsonFile.State.UNREADABLE) {
             findings.add(cannotSay(settings.path()));
         }
         if (switchedAway(env)) {
@@ -101,10 +99,10 @@ final class ClaudeFindings implements Finder {
         return List.copyOf(findings);
     }
 
-    private Routes routes(final JsonFile settings, final Map<?, ?> env) {
+    private Routes routes(final ConfigJsonFile settings, final Map<?, ?> env) {
         final boolean elsewhere = switchedAway(env) || isSet(env.get("ANTHROPIC_BASE_URL"));
         final boolean open =
-                settings.state() == JsonFile.State.UNREADABLE || mayExist(managedSettings);
+                settings.state() == ConfigJsonFile.State.UNREADABLE || mayExist(managedSettings);
         return new Routes(elsewhere, open);
     }
 
@@ -113,7 +111,7 @@ final class ClaudeFindings implements Finder {
     }
 
     private static void findSettingsRoutes(
-            final JsonFile settings,
+            final ConfigJsonFile settings,
             final Map<?, ?> env,
             final Routes routes,
             final List<Finding> findings) {
@@ -133,8 +131,8 @@ final class ClaudeFindings implements Finder {
     private boolean findCredentialsFile(
             final Path directory, final Routes routes, final List<Finding> findings) {
 
-        final JsonFile file =
-                JsonFile.read(directory.resolve(ClaudeCredentialExtractor.CREDENTIALS_FILE));
+        final ConfigJsonFile file =
+                ConfigJsonFile.read(directory.resolve(ClaudeCredentialExtractor.CREDENTIALS_FILE));
         switch (file.state()) {
             case ABSENT -> {}
             case UNREADABLE -> findings.add(cannotSay(file.path()));
@@ -166,7 +164,8 @@ final class ClaudeFindings implements Finder {
             final boolean behindSubscription,
             final List<Finding> findings) {
 
-        final JsonFile file = JsonFile.read(ClaudeCredentialExtractor.accountFile(directory));
+        final ConfigJsonFile file =
+                ConfigJsonFile.read(ClaudeCredentialExtractor.accountFile(directory));
         switch (file.state()) {
             case ABSENT -> {}
             case UNREADABLE, BROKEN -> findings.add(cannotSay(file.path()));
@@ -246,39 +245,6 @@ final class ClaudeFindings implements Finder {
                     importable,
                     elsewhere || open ? null : PROVIDER,
                     kind);
-        }
-    }
-
-    /** A JSON file, read once; a value it holds never leaves this class. */
-    private record JsonFile(Path path, State state, Map<?, ?> root) {
-
-        enum State {
-            ABSENT,
-            UNREADABLE,
-            BROKEN,
-            OBJECT
-        }
-
-        static JsonFile read(final Path path) {
-            final String content;
-            try {
-                content = Files.readString(path, StandardCharsets.UTF_8);
-            } catch (NoSuchFileException ex) {
-                return new JsonFile(path, State.ABSENT, Map.of());
-            } catch (IOException ex) {
-                return new JsonFile(path, State.UNREADABLE, Map.of());
-            }
-            try {
-                return Json.parse(content) instanceof Map<?, ?> map
-                        ? new JsonFile(path, State.OBJECT, map)
-                        : new JsonFile(path, State.BROKEN, Map.of());
-            } catch (JsonException ex) {
-                return new JsonFile(path, State.BROKEN, Map.of());
-            }
-        }
-
-        @Nullable Object get(final String key) {
-            return root.get(key);
         }
     }
 }

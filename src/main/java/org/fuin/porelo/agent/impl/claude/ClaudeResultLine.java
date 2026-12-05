@@ -3,6 +3,7 @@ package org.fuin.porelo.agent.impl.claude;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
+import org.fuin.porelo.agent.support.LogText;
 
 /**
  * Reads Claude's {@code result} record: whether the run stopped before its end, what it said last,
@@ -41,7 +42,7 @@ final class ClaudeResultLine {
             }
             final String said = said(event);
             if (!said.isEmpty()) {
-                out.append(": ").append(ClaudeStreamJsonFormatter.cut(said));
+                out.append(": ").append(LogText.cut(said));
             }
         }
         if (turns != null) {
