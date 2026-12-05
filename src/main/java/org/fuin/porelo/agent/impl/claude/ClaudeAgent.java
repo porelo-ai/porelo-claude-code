@@ -96,7 +96,7 @@ public final class ClaudeAgent extends YamlAgent {
 
     @Override
     public @Nullable AgentEnd ended(String line) {
-        return ClaudeStreamJsonFormatter.ended(line);
+        return ClaudeRunEnd.ended(line);
     }
 
     @Override

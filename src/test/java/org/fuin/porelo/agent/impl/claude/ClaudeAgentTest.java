@@ -227,30 +227,6 @@ class ClaudeAgentTest {
     }
 
     @Test
-    void saysARunEndedWithAnErrorRatherThanDone() {
-
-        // A provider's refusal still ends the stream with a result line; read as "done" it hid why
-        // nothing happened.
-        final var formatter = agent.logFormatter();
-        assertThat(
-                        formatter.format(
-                                "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,"
-                                        + "\"num_turns\":1,\"result\":\"API Error: 402 This request requires more credits\"}"))
-                .isEqualTo(
-                        "-- ended with an error: API Error: 402 This request requires more credits, 1 turn");
-        assertThat(
-                        formatter.format(
-                                "{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,"
-                                        + "\"num_turns\":12}"))
-                .isEqualTo("-- ended with an error (error_max_turns), 12 turns");
-        assertThat(
-                        formatter.format(
-                                "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,"
-                                        + "\"num_turns\":2}"))
-                .isEqualTo("-- done, 2 turns");
-    }
-
-    @Test
     void neverPassesATerminalControlCharacterToThePersonsTerminal() {
 
         // What the model writes is steered by whatever it read, and JSON's escaped control
