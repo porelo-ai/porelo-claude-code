@@ -25,6 +25,12 @@
 
 `porelo agents --verbose` shows all of it for the installed version.
 
+## What the agent describes
+
+`porelo-agent-claude describe` answers what Porelo asks of every adapter: the service `agent` on the
+contract Agent 7, the functions it serves and the kinds of credential it takes, `oauth` and `api-key`.
+Porelo calls no function the describe leaves out, and refuses an agent describing another contract version.
+
 ## The broker's log
 
 `vault.log` in `/run/user/<uid>/porelo/<container>/` logs every request of the task. A `401 from the

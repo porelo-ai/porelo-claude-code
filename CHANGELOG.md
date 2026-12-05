@@ -31,7 +31,8 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Changed
 
-- Both packages depend, beside `porelo`, on a Porelo whose lowest agent protocol this adapter speaks, `porelo-agent-protocol` 6, the protocol in which Porelo starts an agent with `--limits` before its mode, so the package manager refuses a pairing Porelo would refuse at the first task.
+- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 7, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
+- Both packages depend, beside `porelo`, on a Porelo that speaks the agent contract version 7 exactly, `porelo-agent-protocol` 7, since Porelo refuses an agent describing another version, so the package manager refuses that pairing before the first task.
 - An unattended task's log says each tool call with what it was called on - a command's first line, a file's path, a search's pattern, a todo list's size - and each result by its first line and length, or, when it failed, by `[failed]` and its first three lines so the cause shows, never its whole output; thinking shows nothing.
 - An unattended task's log shows what Claude Code says and does and no event as raw JSON: a command in the background is said when it starts and ends, a commit and a notice in words, its other events left out, and an event that reports an error or a warning always shown as such.
 - Central's snapshots (`central.sonatype.snapshots`) are asked only for `org.fuin.porelo`, the group listed in `.mvn/rrf/`, through the switch in the now committed `.mvn/maven.config`, on a forge too, where they are read beside its registry and the newest wins; the forge's own repository stays unfiltered. The daily shared rules check refuses a filter that would let another name out.

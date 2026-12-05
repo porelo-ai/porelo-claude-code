@@ -16,11 +16,11 @@ import org.junit.jupiter.api.Test;
 /**
  * The pinned Claude Code version agrees everywhere the build writes it.
  *
- * <p>Reads the FILTERED definition from the test classpath - the file the binary answers {@code
- * describe} with - and not the source template, which would check the template and prove nothing
- * about the build. Whether the digest is the one Anthropic publishes needs the network, so that
- * question stays with the {@code check-pin} of Porelo's release tool, which still runs on every
- * push.
+ * <p>Reads the FILTERED definition from the test classpath - the file the binary's {@code
+ * definition} function answers - and not the source template, which would check the template and
+ * prove nothing about the build. Whether the digest is the one Anthropic publishes needs the
+ * network, so that question stays with the {@code check-pin} of Porelo's release tool, which still
+ * runs on every push.
  *
  * <p>Each refusal below is reproduced from the real files rather than from a hand-written sample,
  * so a change to the definition's shape breaks the test instead of passing it.

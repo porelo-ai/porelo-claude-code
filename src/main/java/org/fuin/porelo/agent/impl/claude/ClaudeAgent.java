@@ -1,14 +1,20 @@
 package org.fuin.porelo.agent.impl.claude;
 
 import java.util.List;
+import org.fuin.porelo.agent.api.AgentContracts;
 import org.fuin.porelo.agent.api.AgentEnd;
 import org.fuin.porelo.agent.api.AgentMain;
 import org.fuin.porelo.agent.api.ContainerSetup;
 import org.fuin.porelo.agent.api.CredentialExtractor;
 import org.fuin.porelo.agent.api.Finder;
+import org.fuin.porelo.agent.api.HeadlessCommandBuilder;
+import org.fuin.porelo.agent.api.HeadlessFlags;
+import org.fuin.porelo.agent.api.ImageLayer;
 import org.fuin.porelo.agent.api.LogFormatter;
+import org.fuin.porelo.agent.api.RunRequest;
 import org.fuin.porelo.agent.api.ToolEvent;
 import org.fuin.porelo.agent.api.YamlAgent;
+import org.fuin.porelo.wire.adapter.AdapterDescription;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,13 +32,40 @@ import org.jspecify.annotations.Nullable;
  *   <li>the tool calls are read from those objects, by the ids that join a call's start and end.
  * </ul>
  *
- * Everything else is {@code claude.yaml}.
+ * Everything else is {@code claude.yaml}: the command, the image layer and the headless flags are
+ * answered from it. The describe names every function this class answers, since Porelo calls no
+ * other.
  */
 public final class ClaudeAgent extends YamlAgent {
 
     /** Constructor. */
     public ClaudeAgent() {
         super("claude");
+    }
+
+    @Override
+    public AdapterDescription describe() {
+        return AdapterDescription.of(
+                "claude",
+                List.of(),
+                AdapterDescription.Service.of(
+                        AgentContracts.AGENT,
+                        List.of("oauth", "api-key"),
+                        "definition",
+                        "build-command",
+                        "extract-credential",
+                        "find",
+                        "container-setup",
+                        "format-log",
+                        "ended",
+                        "tool-events",
+                        "image-layer",
+                        "headless"));
+    }
+
+    @Override
+    public List<String> headlessCommand(RunRequest request) {
+        return HeadlessCommandBuilder.build(definition(), request);
     }
 
     @Override
@@ -69,6 +102,16 @@ public final class ClaudeAgent extends YamlAgent {
     @Override
     public List<ToolEvent> toolEvents(String line) {
         return ClaudeToolEvents.of(line);
+    }
+
+    @Override
+    public ImageLayer imageLayer() {
+        return definition().imageLayer();
+    }
+
+    @Override
+    public HeadlessFlags headless() {
+        return definition().headless();
     }
 
     /**
