@@ -68,7 +68,8 @@
              0.5.0 kit calls an Ssh.to that version no longer has. -->
         <porelo.kit.version>0.5.1-SNAPSHOT</porelo.kit.version>
 
-        <agent.install.dir>/usr/libexec/porelo/agents</agent.install.dir>
+        <!-- Porelo runs an adapter as adapter in a directory named as its describe names it. -->
+        <agent.install.dir>/usr/libexec/porelo/adapters/claude</agent.install.dir>
         <sbom.install.dir>/usr/share/porelo/sbom</sbom.install.dir>
         <!-- RPMs are unsigned everywhere for now, like Porelo's own; what is signed is the repository
              metadata. -->
@@ -445,10 +446,10 @@
                                     <dataSet>
                                         <data>
                                             <src>${project.build.directory}/${project.artifactId}</src>
+                                            <dst>${agent.install.dir}/adapter</dst>
                                             <type>file</type>
                                             <mapper>
                                                 <type>perm</type>
-                                                <prefix>${agent.install.dir}</prefix>
                                                 <filemode>755</filemode>
                                                 <user>root</user>
                                                 <group>root</group>
@@ -512,7 +513,7 @@
                             <snapshotVersion>${agent.package.version}</snapshotVersion>
                             <release>1</release>
                             <summary>${project.description}</summary>
-                            <description>${project.description} ${agent.cli.version}. Installs into /usr/libexec/porelo/agents, where the porelo binary scans for agents.</description>
+                            <description>${project.description} ${agent.cli.version}. Installs as /usr/libexec/porelo/adapters/claude/adapter, where Porelo finds it by its describe.</description>
                             <!-- Without this a snapshot build gets a timestamp release and the
                                  rpm and the deb disagree about what version they are. -->
                             <forceRelease>true</forceRelease>
@@ -537,7 +538,7 @@
                             </signature>
                             <entries>
                                 <entry>
-                                    <name>${agent.install.dir}/${project.artifactId}</name>
+                                    <name>${agent.install.dir}/adapter</name>
                                     <file>${project.build.directory}/${project.artifactId}</file>
                                     <mode>0755</mode>
                                     <user>root</user>

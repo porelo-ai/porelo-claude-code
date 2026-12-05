@@ -31,6 +31,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Changed
 
+- The adapter installs as `/usr/libexec/porelo/adapters/claude/adapter`, in a directory named as its describe names it, where Porelo finds it.
 - The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 7, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
 - Both packages depend, beside `porelo`, on a Porelo that speaks the agent contract version 7 exactly, `porelo-agent-protocol` 7, since Porelo refuses an agent describing another version, so the package manager refuses that pairing before the first task.
 - An unattended task's log says each tool call with what it was called on - a command's first line, a file's path, a search's pattern, a todo list's size - and each result by its first line and length, or, when it failed, by `[failed]` and its first three lines so the cause shows, never its whole output; thinking shows nothing.

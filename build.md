@@ -17,7 +17,7 @@ repository the snapshot comes from. The native build needs GraalVM as `JAVA_HOME
 What the second command leaves in `target/`:
 
 ```
-porelo-agent-claude                              the adapter, run by Porelo on the host
+porelo-agent-claude                              the adapter, installed as adapters/claude/adapter
 porelo-agent-claude_0.5.4~snapshot.0_amd64.deb
 porelo-agent-claude-0.5.4~snapshot.0-1.x86_64.rpm
 ```

@@ -16,7 +16,7 @@ Feature: The published package on a clean machine
     Scenario: the installed agent describes its service as every adapter does
         # Porelo asks this before any call, calls no function it leaves out and refuses another
         # contract version; asked of the native binary, whose image must carry the contract.
-        When a script runs "/usr/libexec/porelo/agents/porelo-agent-claude describe"
+        When a script runs "/usr/libexec/porelo/adapters/claude/adapter describe"
         Then it exits zero
         And its output contains '"adapter":"claude"'
         And its output contains '"name":"agent","contract":"Agent","version":7'

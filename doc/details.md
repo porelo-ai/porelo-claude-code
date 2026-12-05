@@ -31,9 +31,10 @@
 
 ## What the agent describes
 
-`porelo-agent-claude describe` answers what Porelo asks of every adapter: the service `agent` on the
-contract Agent 7, the functions it serves and the kinds of credential it takes, `oauth` and `api-key`.
-Porelo calls no function the describe leaves out, and refuses an agent describing another contract version.
+`adapter describe`, in `/usr/libexec/porelo/adapters/claude/`, answers what Porelo asks of every adapter: the
+service `agent` on the contract Agent 7, the functions it serves and the kinds of credential it takes, `oauth` and
+`api-key`. Porelo calls no function the describe leaves out, and refuses an agent describing another contract
+version.
 
 ## The broker's log
 

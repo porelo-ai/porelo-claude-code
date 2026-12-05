@@ -115,7 +115,7 @@ public final class ClaudeAgent extends YamlAgent {
     }
 
     /**
-     * Entry point of the {@code porelo-agent-claude} binary.
+     * Entry point of the {@code adapter} binary.
      *
      * @param args Command line arguments.
      */
