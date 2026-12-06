@@ -29,6 +29,7 @@ repository is built.
 | **The pinned CLI** | |
 | [The CLI does not update itself in a task](#the-cli-does-not-update-itself-in-a-task) | the pinned version is the one that runs |
 | [A model the CLI does not know keeps its own window](#a-model-the-cli-does-not-know-keeps-its-own-window) | the provider says when the context is full, not a window the CLI assumes |
+| [A request is tried four times at most](#a-request-is-tried-four-times-at-most) | a refused key ends a start within seconds, a brief overload is still ridden out |
 | [Accepted risk: the release binary and its digest share one trust root](#accepted-risk-the-release-binary-and-its-digest-share-one-trust-root) | nothing independent to verify the download against, and why that stays |
 | **The build** | |
 | [The release tooling is Porelo's, configured from the pom](#the-release-tooling-is-porelos-configured-from-the-pom) | data beside the pin, never a copy of code |
@@ -248,6 +249,20 @@ only to a model outside its catalog. Measured to work from `settings.json`.
   capabilities and effort defaults of a model the CLI knows. That claims for an arbitrary model what
   nobody measured.
 - **Not `[1m]` on the model name**, which asserts a 1M window for whatever model is named.
+
+## A request is tried four times at most
+
+**Measured on Claude Code 2.1.337** in print mode against OpenRouter's Anthropic endpoint with a key
+it does not know: the CLI retries the 401 ten times, its pauses growing from 0.6 to 38.7 seconds, and
+ends after 187 seconds with *"Failed to authenticate. API Error: 401 User not found."*. With no retries
+it ends after 1 second with the same result. A person whose key is refused waited minutes to learn it.
+
+**How it is answered:** `CLAUDE_CODE_MAX_RETRIES=3` in the `env` of the container's `settings.json`.
+A refused key then ends a task's start in seconds.
+
+**What it costs:** the count holds for every request of the task, not only a refused one; the CLI
+offers no setting that retries some answers and not others. A provider still overloaded after three
+retries ends the task with its error instead of a late answer, and the person starts it again.
 
 ## Reaching work is checked by what the screen shows, not by the dialogs known
 

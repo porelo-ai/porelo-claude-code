@@ -124,6 +124,18 @@ class ClaudeContainerSetupTest {
     }
 
     @Test
+    void endsATaskStartSoonWhenTheProviderRefusesItsKey() {
+
+        // Measured on 2.1.337: a refused key cost 10 retries over 187 seconds, none 1 second.
+        final Map<?, ?> settings = parse(named(ClaudeSettings.FILE, "oauth"));
+
+        assertThat(((Map<?, ?>) settings.get("env")).get("CLAUDE_CODE_MAX_RETRIES"))
+                .as(
+                        "a refused key ends the start within seconds, a brief overload is still retried")
+                .isEqualTo("3");
+    }
+
+    @Test
     void keepsNoMemoryOfItsOwnInATask() {
 
         // Measured on 2.1.292: before, /memory said "Auto-memory true"; with this in the

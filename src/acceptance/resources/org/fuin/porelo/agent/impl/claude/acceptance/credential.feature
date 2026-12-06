@@ -168,9 +168,12 @@ Feature: A task authenticates without ever holding the credential
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "PORELO_E2E_REFUSED_KEY" as "openrouter" of kind "api-key"
         And a project called "refused" of class "guarded" with a file in it
-        When a script runs "timeout 300 porelo task start talk --project refused --repository refused --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Reply with OK only.'"
-        # The start returns while the agent still runs; its end shows once the agent has written it.
-        And a script runs "for i in $(seq 60); do porelo task status talk | grep -q 'with an error' && break; sleep 5; done; porelo task status talk"
+        # The start ends with the agent's error; only timeout's own 124 says it took longer than a minute, as
+        # minutes of retries of a refused key would.
+        When a script runs "timeout 60 porelo task start talk --project refused --repository refused --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Reply with OK only.'; [ $? -ne 124 ]"
+        Then it exits zero
+        # The task's status says the end once the agent has written it.
+        When a script runs "for i in $(seq 60); do porelo task status talk | grep -q 'with an error' && break; sleep 5; done; porelo task status talk"
         Then its output contains "with an error"
         And its output contains "the provider"
         When a script runs "porelo project remove refused --force"

@@ -93,6 +93,9 @@ final class ClaudeSettings {
         // is full, as before 2.1.267. By the CLI's own check it applies only to a model outside its
         // catalog.
         env.put("CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT", "1");
+        // Measured on 2.1.337: a refused key cost 10 retries over 187 seconds, none 1 second. The
+        // count holds for every request: the CLI has no setting that retries some answers only.
+        env.put("CLAUDE_CODE_MAX_RETRIES", "3");
         // No memory of its own: what holds across tasks is the repository's reviewed AGENTS.md.
         // The variable, not 'autoMemoryEnabled': the /memory menu cannot switch it back on.
         env.put("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
