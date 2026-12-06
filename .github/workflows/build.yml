@@ -313,8 +313,8 @@ jobs:
                   # A published release is never replaced, as on Central. Fetched to a file, so an index that
                   # cannot be read stops the release rather than reading as "not published".
                   if [ "$CHANNEL" = releases ]; then
-                      pinned_retry --attempt 60 "the release index" \
-                          curl -sSfL --connect-timeout 30 -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
+                          target/published-index || { echo "::error::the release index could not be read"; exit 1; }
                       if grep -qF "Filename: pool/main/p/porelo-agent-claude/$(basename target/*.deb)" target/published-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -348,13 +348,19 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
-                  . .github/actions/porelo-fetch/pinned.sh
+                  . .github/scripts/artifactory.sh
                   tries=0
-                  # -L: Artifactory answers a file with a redirect to its cloud storage, and without it the
-                  # body is empty - every package then reads as "not indexed" although it is.
+                  # art_read follows Artifactory's redirect to its cloud storage, without which the body is empty.
+                  # An index not there yet is waited for; a refused read ends here with Artifactory's answer.
                   while [ "$tries" -lt 20 ]; do
-                      pinned_retry --attempt 60 "the Debian index" \
-                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      read_status=0
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
+                          target/channel-index || read_status=$?
+                      case "$read_status" in
+                          0) ;;
+                          3) : > target/channel-index ;;
+                          *) exit 1 ;;
+                      esac
                       if grep -q "Package: porelo-agent-claude" target/channel-index; then
                           echo "  OK    the Debian index lists porelo-agent-claude"
                           exit 0
@@ -572,8 +578,8 @@ jobs:
                   # A published release is never replaced, as on Central. Fetched to a file, so an index that
                   # cannot be read stops the release rather than reading as "not published".
                   if [ "$CHANNEL" = releases ]; then
-                      pinned_retry --attempt 60 "the release index" \
-                          curl -sSfL --connect-timeout 30 -o target/published-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
+                          target/published-index || { echo "::error::the release index could not be read"; exit 1; }
                       if grep -qF "Filename: pool/main/p/porelo-agent-claude/$(basename target/*.deb)" target/published-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -595,13 +601,19 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
-                  . .github/actions/porelo-fetch/pinned.sh
+                  . .github/scripts/artifactory.sh
                   tries=0
-                  # -L: Artifactory answers a file with a redirect to its cloud storage, and without it the
-                  # body is empty - every package then reads as "not indexed" although it is.
+                  # art_read follows Artifactory's redirect to its cloud storage, without which the body is empty.
+                  # An index not there yet is waited for; a refused read ends here with Artifactory's answer.
                   while [ "$tries" -lt 20 ]; do
-                      pinned_retry --attempt 60 "the Debian index" \
-                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      read_status=0
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
+                          target/channel-index || read_status=$?
+                      case "$read_status" in
+                          0) ;;
+                          3) : > target/channel-index ;;
+                          *) exit 1 ;;
+                      esac
                       if grep -q "Package: porelo-agent-claude" target/channel-index; then
                           echo "  OK    the Debian index lists porelo-agent-claude"
                           exit 0
