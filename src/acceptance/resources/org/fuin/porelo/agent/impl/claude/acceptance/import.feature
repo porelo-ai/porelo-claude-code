@@ -25,12 +25,12 @@ Feature: An imported sign-in is kept as the provider's record and never renewed
             JSON
             porelo vault import claude --config-dir "$dir" --provider anthropic; echo "exit $?"
             rm -r "$dir"
-            porelo credentials list
+            porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
             """
         Then its output contains "exit 0"
         And its output has a line matching "imported +anthropic \(oauth, [0-9]+ characters\).*"
         And its output contains "is not renewed and ends when its token does"
-        And its output has a line matching "anthropic-oauth .* at anthropic .*\(oauth\).*"
+        And its output has a line matching "record anthropic-oauth oauth anthropic"
         And its output does not contain "stand-in-access-token"
         And its output does not contain "stand-in-refresh-token"
         And its output does not contain "platform.claude.com"
@@ -58,9 +58,9 @@ Feature: An imported sign-in is kept as the provider's record and never renewed
             printf '{"primaryApiKey": "stand-in-console-key"}' > "$PORELO_VAULT.claude-console/.claude.json"
             porelo vault import claude --config-dir "$dir" --provider anthropic; echo "exit $?"
             rm -r "$PORELO_VAULT.claude-console"
-            porelo credentials list
+            porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
             """
         Then its output contains "exit 0"
         And its output has a line matching "imported +anthropic \(api-key, [0-9]+ characters\).*"
-        And its output has a line matching "anthropic-api-key .* at anthropic .*\(api-key\).*"
+        And its output has a line matching "record anthropic-api-key api-key anthropic"
         And its output does not contain "stand-in-console-key"
