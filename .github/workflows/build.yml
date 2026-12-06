@@ -254,9 +254,13 @@ jobs:
                   echo "Not publishing. This run is '$GITHUB_EVENT_NAME' on '$GITHUB_REF',"
                   echo "and only a push to main, a dispatch on main with publish_only or a tag v<version> publishes,"
                   echo "on a forge whose PORELO_PUBLISH is true."
-                  echo "The packages were built and tested here"
-                  echo "and are kept with this run for its acceptance legs; nothing reached Artifactory, so"
-                  echo "'apt' will still offer whatever was published last."
+                  if [ "$PUBLISH_ONLY" = true ]; then
+                      echo "The packages were built here without tests (publish_only) and kept for no acceptance leg;"
+                  else
+                      echo "The packages were built and tested here"
+                      echo "and are kept with this run for any acceptance leg it runs;"
+                  fi
+                  echo "nothing reached Artifactory, so 'apt' will still offer whatever was published last."
 
             # A tag publishes a release, everything else a snapshot. A release is refused unless the tag is exactly
             # 'v' plus the version it carries and Porelo is a release too, and a version is never both at once.
