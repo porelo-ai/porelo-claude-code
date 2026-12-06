@@ -37,6 +37,7 @@ repository is built.
 | [Accepted risk: a forge's snapshot can lose to the upstream's](#accepted-risk-a-forges-snapshot-can-lose-to-the-upstreams) | the newer timestamp wins for one version; nothing here builds against a snapshot it publishes |
 | [Actions run from a commit, and Dependabot moves them](#actions-run-from-a-commit-and-dependabot-moves-them) | every `uses:` by commit, GraalVM by Porelo's pin, checked by `check-actions` |
 | [What an update takes, and when](#what-an-update-takes-and-when) | three days old and still the newest, verified on rented machines before the pull request |
+| [An acceptance leg rides out Central's rate limit](#an-acceptance-leg-rides-out-centrals-rate-limit) | the suite comes from the build job's cache, a leg asks nothing anew, and a 429 is retried eight times |
 | [NullAway comes from `porelo-parent`](#nullaway-comes-from-porelo-parent) | one compiler configuration for every repository; `.mvn/jvm.config` stays here |
 | [No check requires a changelog entry](#no-check-requires-a-changelog-entry) | requiring one belongs to Porelo's changelog check, on logchange |
 | [Accepted risk: a task's subagent bound is the agent's own](#accepted-risk-a-tasks-subagent-bound-is-the-agents-own) | the CLI holds it, and its shell can start another copy; a hard bound is Porelo's |
@@ -517,6 +518,27 @@ machine tooling, under the same rule, once for every repository.
 
 **What would change the answer:** a release that cannot wait three days. Dispatching the job with the
 version named takes it at once - that is the way round the rule, not a change to it.
+
+## An acceptance leg rides out Central's rate limit
+
+**A leg failed on HTTP 429 from Maven Central** while its Cucumber half, run by Maven on the runner,
+fetched the suite's dependencies. Three things answer it:
+
+- **The build job resolves the suite** (`-Pacceptance`, Failsafe loaded, no test run) before it saves
+  the Maven cache that both legs restore, so each artifact is fetched once per run, not once per leg.
+- **A leg runs Maven without `-U`.** The build job of the same run asked for everything anew; a leg
+  asking again would send the metadata of every version range the suite's dependencies declare, such
+  as the range in a BouncyCastle pom, to Central once more.
+- **A 429 is retried eight times**, `aether.connector.http.retryHandler.count=8` in `.mvn/jvm.config`.
+  Measured on Maven 3.9.15 (resolver 1.9.27) against a stand-in repository answering 429: by default the
+  resolver retries a 429 three times, waiting 5, 10 and 15 seconds, and fails on the fourth; a
+  `Retry-After` of one second was waited instead; with the count at 8, read from `.mvn/jvm.config`,
+  five 429s in a row passed after waits of 5 to 25 seconds. Computed from that 5-second step, eight
+  retries wait up to 180 seconds for one request, and an artifact and its checksum are two requests.
+
+**What it costs:** the count holds for every Maven call of the repository, local and CI, not only a
+leg's. A request Central refuses for longer than three minutes still fails the build, now after a wait
+instead of at once. How a long `Retry-After` is bounded was not measured.
 
 ## NullAway comes from `porelo-parent`
 
