@@ -95,6 +95,13 @@ jobs:
                   ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath \
                       -Dmdep.outputFile=target/cp.txt
 
+            # Into the Maven cache this job saves: a leg that fetched the suite itself met Central's 429, and two legs at once would ask together.
+            - name: Resolve the acceptance suite
+              if: env.PUBLISH_ONLY != 'true'
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              run: ./mvnw -B -q -Pacceptance -s settings.xml dependency:go-offline
+
             # A direct push to main never meets the pull request's check, so the push's own range is read here. A tag
             # checks the commit it names. A new branch or a branch pushed over has no start this checkout holds, so its
             # range starts at main; main itself cannot be pushed over.
@@ -419,8 +426,6 @@ jobs:
 
         strategy:
             fail-fast: false
-            # One at a time.
-            max-parallel: 1
             matrix:
                 os: [ubuntu, fedora]
 
@@ -454,7 +459,7 @@ jobs:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               uses: ./.github/actions/pinned-shfmt
 
-            # Before anything is created; a leg that fails before it has the tooling rented nothing, and the cleanup says so.
+            # Before anything is created, so a leg that fails here has rented nothing, and its clean-up says so.
             - name: Resolve the machine tooling
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
