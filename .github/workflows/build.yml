@@ -100,7 +100,10 @@ jobs:
               if: env.PUBLISH_ONLY != 'true'
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
-              run: ./mvnw -B -q -Pacceptance -s settings.xml dependency:go-offline
+              # Compiles the acceptance sources and loads Failsafe, running no test: only what a leg adds to this job.
+              run: >-
+                  ./mvnw -B -q -Pacceptance -s settings.xml test-compile failsafe:integration-test
+                  -Dit.test=NoSuchAcceptanceIT -Dfailsafe.failIfNoSpecifiedTests=false
 
             # A direct push to main never meets the pull request's check, so the push's own range is read here. A tag
             # checks the commit it names. A new branch or a branch pushed over has no start this checkout holds, so its
