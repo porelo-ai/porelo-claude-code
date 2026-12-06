@@ -478,10 +478,15 @@ Artifactory through `artifactory.sh`, and reads plainly the Debian index a relea
 before it is published - and, in the update job, the Claude Code binary the pin names, checked against the pinned
 SHA-256 before it is read. The setup actions download their tools themselves:
 
-- **Publishing downloads no client.** `.github/scripts/artifactory.sh`, taken byte for byte from porelo,
+- **Publishing downloads no client.** `.github/scripts/artifactory.sh`, the agent adapters' copy of porelo's,
   speaks to Artifactory's REST interface with `curl`; the token reaches each call as its config on standard
   input, so neither `set -x` nor a process listing shows it and nothing is left on the runner's disk. The JFrog CLI
-  and its setup action are gone.
+  and its setup action are gone. Each attempt is bounded by `--connect-timeout` and `--max-time`; no answer, an
+  answer cut off midway, a 5xx, a 408 or a 429 is tried again by the pinned rule's pauses, or after the
+  `Retry-After` Artifactory names, and any other refusal ends the step at once. A 404 is a refusal too, except
+  where a read of an index takes it as "not there yet". A refusal prints Artifactory's status, the message of its error
+  body and its `Retry-After` beside the step's own words, never the token. An upload cut off midway is finished
+  by running it again, since each is a PUT to a fixed path.
 - **GraalVM is the one Porelo pins, checked against its digest.** `setup-graalvm` with `'25'` resolves
   the newest 25.x at run time and checks nothing for community builds - and that JDK compiles the
   native binary this repository publishes. So every job uses `./.github/actions/pinned-jdk`: the
