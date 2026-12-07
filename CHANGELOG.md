@@ -46,7 +46,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 - The package says that the `porelo-wire` classes in its executable are under Apache-2.0, in its
   Debian copyright and its RPM license, with the license's text beside the GPL's in the RPM.
 - `vault import` takes the API key a Console sign-in keeps in `.claude.json` in the home.
-- Claude Code pinned to 2.1.326 (was 2.1.267).
+- Claude Code pinned to 2.1.332 (was 2.1.267).
 - A task's agent keeps no memory of its own: Claude Code's auto memory is off, so what holds across tasks is only what the repository's `AGENTS.md` says.
 - A task's agent no longer refuses `raw.githubusercontent.com`; it resolves where the project grants it, so `check-citations` runs in a Claude Code task.
 - The code is in the shared style, google-java-format in its AOSP variant, with YAML and Gherkin at four spaces, and `validate` refuses code that is not; `.git-blame-ignore-revs` lets `git blame` skip the commit that reformatted it.
