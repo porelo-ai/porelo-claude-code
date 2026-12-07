@@ -36,6 +36,15 @@ service `agent` on the contract Agent 7, the functions it serves and the kinds o
 `api-key`. Porelo calls no function the describe leaves out, and refuses an agent describing another contract
 version.
 
+## The task's usage
+
+Porelo's broker sees every request the task sends its provider and every answer, and counts what each answer
+reports, with the model and the tools called. It reads no provider's format itself. The adapter declares which
+requests generate, and reads each answer with `read-usage`, from what the broker saw, never from Claude Code's own
+output. Claude Code speaks Messages, to Anthropic and through OpenRouter alike, whose answers report input,
+cache reads and writes, and output, with no reasoning count.
+`porelo task status <task>` shows the sums.
+
 ## The broker's log
 
 `vault.log` in `/run/user/<uid>/porelo/<container>/` logs every request of the task. A `401 from the

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.fuin.porelo.agent.api.Agent;
@@ -38,7 +39,10 @@ class ClaudeAgentDescribeTest {
                     Map.entry("ended", a -> a.ended("{}")),
                     Map.entry("tool-events", a -> a.toolEvents("{}")),
                     Map.entry("image-layer", Agent::imageLayer),
-                    Map.entry("headless", Agent::headless));
+                    Map.entry("headless", Agent::headless),
+                    Map.entry(
+                            "read-usage",
+                            a -> a.readUsage("/v1/messages", "{}", false, List.of("{}"))));
 
     @Test
     void describesItsAgentServiceUnderAContractPoreloKnows() {

@@ -63,6 +63,10 @@
              classpath, and no checkout of the porelo repository is needed to build here. -->
         <porelo.version>0.5.1-SNAPSHOT</porelo.version>
 
+        <!-- The provider wire-format readers the agent's usage is read with, published by
+             porelo-adapters and versioned with it. -->
+        <porelo.agent.wire.version>0.5.1-SNAPSHOT</porelo.agent.wire.version>
+
         <!-- The acceptance kit, apart from the contract: it runs on the porelo-machines porelo-parent
              manages, so it must be the kit built against that one, porelo's published snapshot. The
              0.5.0 kit calls an Ssh.to that version no longer has. -->
@@ -139,7 +143,7 @@
 
     <dependencies>
 
-        <!-- compile: the agent contract, and nothing else. Never another agent. -->
+        <!-- compile: the agent contract and the wire-format readers, and nothing else. Never another agent. -->
 
         <dependency>
             <groupId>org.fuin.porelo</groupId>
@@ -154,6 +158,12 @@
         <dependency>
             <groupId>org.fuin.porelo</groupId>
             <artifactId>porelo-wire</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.fuin.porelo</groupId>
+            <artifactId>porelo-agent-wire</artifactId>
+            <version>${porelo.agent.wire.version}</version>
         </dependency>
 
         <dependency>
@@ -445,7 +455,7 @@
                             <forceRelease>true</forceRelease>
                             <architecture>x86_64</architecture>
                             <group>Applications/System</group>
-                            <license>GPL-3.0-or-later AND Apache-2.0</license>
+                            <license>GPL-3.0-or-later AND LGPL-3.0-or-later AND Apache-2.0</license>
                             <packager>fuin.org</packager>
                             <requires>
                                 <require>porelo</require>
@@ -490,6 +500,15 @@
                                 <entry>
                                     <name>/usr/share/licenses/${project.artifactId}/LICENSE.Apache-2.0</name>
                                     <file>${project.basedir}/LICENSE-Apache-2.0</file>
+                                    <mode>0644</mode>
+                                    <user>root</user>
+                                    <group>root</group>
+                                    <license>true</license>
+                                </entry>
+                                <!-- The classes of porelo-agent-wire in the executable are under this one. -->
+                                <entry>
+                                    <name>/usr/share/licenses/${project.artifactId}/LICENSE.LGPL-3.0</name>
+                                    <file>${project.basedir}/LICENSE-LGPL-3.0</file>
                                     <mode>0644</mode>
                                     <user>root</user>
                                     <group>root</group>
