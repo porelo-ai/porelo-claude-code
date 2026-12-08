@@ -108,10 +108,10 @@ jobs:
                   elif [ "$UPDATE" = "rollback" ]; then
                       # Nothing is built or rented: a verified downgrade is not what decides this.
                       echo "proceed=no" >> "$GITHUB_OUTPUT"
-                      echo "STOP=$SOURCE points at $UPSTREAM, older than the pinned $PINNED" >> "$GITHUB_ENV"
+                      echo "$SOURCE points at $UPSTREAM, older than the pinned $PINNED: no update, so nothing runs."
                       echo "Either upstream withdrew $PINNED, or it was pinned from another pointer."
                       echo "To go back deliberately, dispatch this workflow with version=$UPSTREAM."
-                      echo "Until one of the two moves, every scheduled run stops here."
+                      echo "Until one of the two moves, every scheduled run ends here."
                   elif [ -n "${WAITING:-}" ]; then
                       echo "proceed=no" >> "$GITHUB_OUTPUT"
                       echo "Claude Code $UPSTREAM is out, but younger than the pom's porelo.release.min-age."
