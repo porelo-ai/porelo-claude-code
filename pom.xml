@@ -35,6 +35,7 @@
     </issueManagement>
 
     <properties>
+        <porelo.package.floor>0.5.1~snapshot.651</porelo.package.floor>
         <!-- What distinguishes one snapshot package from the next.
              Without it every build of main produced the same 0.4.0~SNAPSHOT, so 'apt upgrade'
              saw nothing to do and whoever installed yesterday stayed on it until they purged.
@@ -458,7 +459,7 @@
                             <license>GPL-3.0-or-later AND LGPL-3.0-or-later AND Apache-2.0</license>
                             <packager>fuin.org</packager>
                             <requires>
-                                <require>porelo</require>
+                                <require>porelo &gt;= ${porelo.package.floor}</require>
                                 <!-- A Porelo that speaks the agent contract version this adapter speaks. -->
                                 <require>porelo-agent-protocol = ${agent.protocol.version}</require>
                                 <!-- The names rpmbuild itself generates for these libraries. -->

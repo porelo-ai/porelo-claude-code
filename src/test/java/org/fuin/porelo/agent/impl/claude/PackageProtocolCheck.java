@@ -39,7 +39,10 @@ class PackageProtocolCheck {
 
         assertThat(depends)
                 .as("the Depends of %s", deb)
-                .contains("porelo", PROTOCOL + " (= " + AgentContracts.AGENT.version() + ")");
+                .contains(PROTOCOL + " (= " + AgentContracts.AGENT.version() + ")");
+        assertThat(depends)
+                .as("porelo itself among the Depends of %s", deb)
+                .anyMatch(relation -> relation.equals("porelo") || relation.startsWith("porelo ("));
         assertThat(depends.stream().filter(relation -> relation.startsWith(PROTOCOL)))
                 .as("no other relation on %s in %s", PROTOCOL, deb)
                 .hasSize(1);
@@ -58,7 +61,10 @@ class PackageProtocolCheck {
 
         assertThat(requires)
                 .as("the requirements of %s", rpm)
-                .contains("porelo", PROTOCOL + " = " + AgentContracts.AGENT.version());
+                .contains(PROTOCOL + " = " + AgentContracts.AGENT.version());
+        assertThat(requires)
+                .as("porelo itself among the requirements of %s", rpm)
+                .anyMatch(line -> line.equals("porelo") || line.startsWith("porelo "));
         assertThat(requires.stream().filter(line -> line.startsWith(PROTOCOL)))
                 .as("no other requirement on %s in %s", PROTOCOL, rpm)
                 .hasSize(1);
