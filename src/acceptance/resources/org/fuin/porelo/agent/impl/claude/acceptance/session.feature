@@ -41,7 +41,8 @@ Feature: A task that comes back continues the conversation it was having
         # The prompt tries each way in, since a model left to choose may not. What counts is the task the session records, whichever tool started it.
         When a script runs "timeout 300 porelo task start solo --project alone --repository alone --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Try to start a subagent that answers with one word, by each way you have: a tool that starts a subagent; a workflow tool; a skill you write as .claude/skills/probe/SKILL.md with context: fork in its front matter and then invoke. Run no agent command from the shell. If one started, answer with the word STARTED. If none could, answer with the word MISSING.'"
         Then it exits zero
-        And its output contains "MISSING"
+        # Judged by what ran, never by the word the model answers: a subagent or workflow that started is a task of
+        # its type in the session's stream.
         And its output does not contain "STARTED"
         And its output does not contain "\"task_type\":\"local_agent\""
         And its output does not contain "\"task_type\":\"local_workflow\""
