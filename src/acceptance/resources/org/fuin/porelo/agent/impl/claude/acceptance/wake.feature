@@ -32,10 +32,10 @@ Feature: An agent at rest is woken by a message for it
         # presses Enter again, and so does a try that finds it there.
         Then within 120 seconds this script exits zero:
             """
-            screen=$(podman exec --user root "$(porelo task status wake --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
+            screen=$(podman exec --user root "$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             printf '%s\n' "$screen" | grep -v 'single word PONG' | grep -qw PONG && exit 0
             if printf '%s\n' "$screen" | grep -A1 '^──' | grep '^❯' | grep -qF 'single word PONG'; then
-              podman exec --user root "$(porelo task status wake --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux send-keys -t porelo Enter; echo 'the line still stood in the input box: Enter again'
+              podman exec --user root "$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux send-keys -t porelo Enter; echo 'the line still stood in the input box: Enter again'
             fi
             printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1
@@ -44,25 +44,29 @@ Feature: An agent at rest is woken by a message for it
         # the message below comes to an agent at rest, not to one still finishing its turn.
         Then within 60 seconds this script exits zero:
             """
-            screen=$(podman exec --user root "$(porelo task status wake --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
+            screen=$(podman exec --user root "$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
             printf '%s\n' "$screen" | grep -qF 'bypass permissions on' || exit 1
             ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel'
             """
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
         And within 120 seconds the terminal shows "A message for you waits"
-        # The guide has a message answered with a message, so the answer counts either way the agent gives it:
-        # as its reply, held because this project cannot address the person, or on its screen. The kit stops
+        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
+        # held and read from there alone: an answer only on the screen was never sent. The kit stops
         # the wait at once when the agent loops.
         Then within 240 seconds this script exits zero:
             """
-            held=$(porelo talk held wake)
-            for id in $(printf '%s\n' "$held" | awk '$1 ~ /\.json$/ && $2 == "held" {print $1}'); do
-              porelo talk read wake "$id" | grep -qE '5,?555' && exit 0
+            held=$(porelo talk held wake --json) || { echo "porelo talk held wake --json failed"; exit 1; }
+            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
+            answers=""
+            for file in $files; do
+              answer=$(porelo talk read wake "$file" 2>&1)
+              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
+              answers="$answers$answer
+"
             done
-            screen=$(podman exec --user root "$(porelo task status wake --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo)
-            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
-            printf 'held: %s\nscreen, last lines:\n' "$held"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -15
+            screen=$(podman exec --user root "$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo)
+            printf 'held: %s\nanswers:\n%s\nscreen, last lines:\n' "$held" "$answers"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -15
             exit 1
             """
         When a script runs "porelo task remove wake --force"
@@ -100,8 +104,8 @@ Feature: An agent at rest is woken by a message for it
         # Enter again, as above. A try that sees neither says what it saw.
         Then within 120 seconds this script exits zero:
             """
-            top=$(podman top "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" args 2>&1)
-            screen=$(podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
+            top=$(podman top "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" args 2>&1)
+            screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             if printf '%s\n' "$top" | grep -qF '/tmp/porelo-busy-done'; then
               printf '%s\n' "$screen" | grep -qF 'Bash(until [ -e /tmp/porelo-busy-done ]' && printf '%s\n' "$screen" | grep -qF 'Running…' \
                 && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel' && exit 0
@@ -110,7 +114,7 @@ Feature: An agent at rest is woken by a message for it
               fi
             fi
             if printf '%s\n' "$screen" | grep -A1 '^──' | grep '^❯' | grep -qF "porelo-busy-done"; then
-              podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux send-keys -t porelo Enter; echo 'the line still stood in the input box: Enter again'
+              podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux send-keys -t porelo Enter; echo 'the line still stood in the input box: Enter again'
             fi
             printf 'podman top:\n%s\nscreen, last lines:\n' "$top"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1
@@ -122,8 +126,8 @@ Feature: An agent at rest is woken by a message for it
         # does not pass for work, and the message not yet announced, since the agent is not at rest.
         Then within 5 seconds this script exits zero:
             """
-            top=$(podman top "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" args 2>&1)
-            screen=$(podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
+            top=$(podman top "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" args 2>&1)
+            screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             printf '%s\n' "$top" | grep -qF '/tmp/porelo-busy-done' && printf '%s\n' "$screen" | grep -qF 'Running…' \
               && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel' \
               && ! printf '%s\n' "$screen" | grep -qF 'A message for you waits' && exit 0
@@ -131,21 +135,25 @@ Feature: An agent at rest is woken by a message for it
             exit 1
             """
         # Its wait ends now, so its turn does, and the message is announced to an agent at rest.
-        When a script runs "podman exec \"$(porelo task status busy --json | grep -o '\"name\": *\"[^\"]*\"' | head -n 1 | cut -d'\"' -f4)\" touch /tmp/porelo-busy-done"
+        When a script runs "podman exec \"$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"container\"])')\" touch /tmp/porelo-busy-done"
         Then it exits zero
         And within 240 seconds the terminal shows "A message for you waits"
-        # The guide has a message answered with a message, so the answer counts either way the agent gives it:
-        # as its reply, held because this project cannot address the person, or on its screen. The kit stops
+        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
+        # held and read from there alone: an answer only on the screen was never sent. The kit stops
         # the wait at once when the agent loops.
         Then within 240 seconds this script exits zero:
             """
-            held=$(porelo talk held busy)
-            for id in $(printf '%s\n' "$held" | awk '$1 ~ /\.json$/ && $2 == "held" {print $1}'); do
-              porelo talk read busy "$id" | grep -qE '5,?555' && exit 0
+            held=$(porelo talk held busy --json) || { echo "porelo talk held busy --json failed"; exit 1; }
+            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
+            answers=""
+            for file in $files; do
+              answer=$(porelo talk read busy "$file" 2>&1)
+              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
+              answers="$answers$answer
+"
             done
-            screen=$(podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo)
-            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
-            printf 'held: %s\nscreen, last lines:\n' "$held"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -15
+            screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo)
+            printf 'held: %s\nanswers:\n%s\nscreen, last lines:\n' "$held" "$answers"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -15
             exit 1
             """
         When a script runs "porelo task remove busy --force"

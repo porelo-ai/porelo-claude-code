@@ -11,7 +11,9 @@ Feature: The published package on a clean machine
     Scenario: porelo is installed and discovers the agent it was never linked against
         When a script runs "porelo --version"
         Then it exits zero
-        And a script running "porelo agents" mentions "claude"
+        When a script runs "porelo agents --json | python3 -c 'import json, sys; [print(\"agent\", a[\"name\"]) for a in json.load(sys.stdin)[\"agents\"]]'"
+        Then it exits zero
+        And its output has a line matching "agent claude"
 
     Scenario: the installed agent describes its service as every adapter does
         # Porelo asks this before any call, calls no function it leaves out and refuses another
@@ -24,6 +26,7 @@ Feature: The published package on a clean machine
         And its output contains '"credentialKinds":["oauth","api-key"]'
 
     Scenario: a person sees the agent by its name and its label
+        # Asserts the printed form a person reads, not a fact.
         Given a terminal on the machine
         When I run "porelo agents"
         Then the terminal shows "claude"

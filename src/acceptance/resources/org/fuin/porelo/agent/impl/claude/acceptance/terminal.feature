@@ -47,11 +47,13 @@ Feature: What a person sees with this agent, before there is any credential
         Then within 60 seconds this script exits zero:
             """
             [ -z "$(podman ps -a -q --filter label=porelo.login.agent=claude)" ] || { echo 'the login container is still there'; exit 1; }
-            porelo vault list | grep -q anthropic && { echo 'a credential was stored'; exit 1; }
+            names=$(porelo vault list --json | python3 -c 'import json, sys; [print(e["name"]) for e in json.load(sys.stdin)]') || { echo "vault list --json unreadable"; exit 1; }
+            printf '%s\n' "$names" | grep -qx anthropic && { echo 'a credential was stored'; exit 1; }
             exit 0
             """
 
     Scenario: what the agent may reach, and what it is refused, are both visible to a person
+        # Asserts the printed form a person reads, not a fact.
         # An undeclared name is usually a bug that breaks the agent for everyone; a refused one is a
         # decision. The two look identical to the firewall and completely different to a reviewer.
         Given a terminal on the machine
@@ -89,7 +91,7 @@ Feature: What a person sees with this agent, before there is any credential
         And I press Enter
         Then within 30 seconds this script exits zero:
             """
-            screen=$(podman exec --user root "$(porelo task status nomem --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
+            screen=$(podman exec --user root "$(porelo task status nomem --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
             printf '%s\n' "$screen" | grep -qE 'Auto-memory +off' && exit 0
             printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1

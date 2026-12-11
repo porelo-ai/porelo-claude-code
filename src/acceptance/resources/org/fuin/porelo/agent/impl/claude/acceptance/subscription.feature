@@ -178,8 +178,9 @@ Feature: A subscription is renewed only on the host
             exit "$code"
             """
         Then it exits zero
-        And its output contains "(oauth,"
-        And its output contains "renewable against http://127.0.0.1:"
+        When a script runs "porelo credentials list --json | python3 -c 'import json, sys; [print(\"record\", e[\"name\"], e[\"type\"], e[\"parameters\"][\"tokenUrl\"]) for e in json.load(sys.stdin) if e[\"type\"] == \"oauth\"]'"
+        Then it exits zero
+        And its output has a line matching "record [^ ]+ oauth http://127\.0\.0\.1:[0-9]+/.*"
         When a task is started in "subscription" for the "claude" agent and left running
         # The broker authenticates before refusing a grant, triggering host renewal without a model call.
         And the task's container runs:
@@ -249,6 +250,8 @@ Feature: A subscription is renewed only on the host
                 raise AssertionError("stand-in still accepts connections")
             PY
             """
-        When a script runs "rm -r \"$PORELO_VAULT.subscription\" && test ! -e \"$PORELO_VAULT.subscription\" && porelo project list"
+        When a script runs "rm -r \"$PORELO_VAULT.subscription\" && test ! -e \"$PORELO_VAULT.subscription\""
         Then it exits zero
-        And its output does not contain "subscription"
+        When a script runs "porelo project list --json"
+        Then it exits zero
+        And its JSON answer has no entry in "projects" whose "project" is "subscription"

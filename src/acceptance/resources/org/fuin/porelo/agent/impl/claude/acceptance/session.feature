@@ -25,11 +25,19 @@ Feature: A task that comes back continues the conversation it was having
             """
         Then its output has a line matching "usage [a-z]+ input [1-9][0-9]*"
         When a script runs "porelo task stop talk"
+        And a script runs "porelo task status talk --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"session\"])' > \"${TMPDIR:-/tmp}/porelo-acceptance-session-talk\""
+        Then it exits zero
         And a script runs "timeout 300 porelo task start talk --project cont --repository cont --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Which word did I ask you to remember? Reply with the word only.'"
         Then it exits zero
-        And its output contains "session   continuing"
         # The second prompt does not name the word: only the session it continued does.
         And its output contains "PAPAYA"
+        When a script runs:
+            """
+            set -u
+            before=$(cat "${TMPDIR:-/tmp}/porelo-acceptance-session-talk"); rm -f "${TMPDIR:-/tmp}/porelo-acceptance-session-talk"
+            porelo task status talk --json | python3 -c 'import json, sys; t = json.load(sys.stdin); print("sessionContinued", t["sessionContinued"], "session", t["session"], "before", sys.argv[1]); sys.exit(0 if t["sessionContinued"] is True and t["session"] == sys.argv[1] != "" else 1)' "$before"
+            """
+        Then it exits zero
         When a script runs "porelo project remove cont --force"
         Then it exits zero
 
@@ -65,7 +73,7 @@ Feature: A task that comes back continues the conversation it was having
         # write during its first turn, and a stop before the turn ends leaves none to continue.
         Then within 120 seconds this script exits zero:
             """
-            podman exec --user root "$(porelo task status back --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo | grep -v 'Reply with OK' | grep -qw OK
+            podman exec --user root "$(porelo task status back --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo | grep -v 'Reply with OK' | grep -qw OK
             """
         When a script runs "sleep 3; porelo task stop back"
         Then porelo says task "back" of "back" has a session to continue
@@ -80,7 +88,7 @@ Feature: A task that comes back continues the conversation it was having
         When I press Enter
         Then within 180 seconds this script exits zero:
             """
-            podman exec --user root "$(porelo task status back --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -J -t porelo | grep -v -e 'Which word did I ask' -e 'Remember the word PAPAYA' | grep -q PAPAYA
+            podman exec --user root "$(porelo task status back --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -J -t porelo | grep -v -e 'Which word did I ask' -e 'Remember the word PAPAYA' | grep -q PAPAYA
             """
         When a script runs "porelo project remove back --force"
         Then it exits zero
