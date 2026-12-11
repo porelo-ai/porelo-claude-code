@@ -12,6 +12,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Added
 
+- The adapter tells Porelo when Claude Code's subscription has reached its usage limit and when it resets, from Anthropic's limit headers; a short rate limit, an overload or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.
 - On a WSL host a task's Claude Code keeps the rm waiver, as on a Linux host: a root-owned stand-in for `reg.exe` answers its two managed-settings queries as holding no policy and refuses everything else, and the update job stops a release that asks the registry otherwise.
 - The definition says how Claude Code takes a reasoning effort - `--effort` with low, medium, high, xhigh or max - for a Porelo that offers it at a start; an older Porelo skips it.

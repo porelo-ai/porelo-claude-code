@@ -42,7 +42,14 @@ class ClaudeAgentDescribeTest {
                     Map.entry("headless", Agent::headless),
                     Map.entry(
                             "read-usage",
-                            a -> a.readUsage("/v1/messages", "{}", false, List.of("{}"))));
+                            a ->
+                                    a.readUsage(
+                                            "/v1/messages",
+                                            "{}",
+                                            false,
+                                            List.of("{}"),
+                                            200,
+                                            Map.of())));
 
     @Test
     void describesItsAgentServiceUnderAContractPoreloKnows() {

@@ -16,6 +16,12 @@ import org.junit.jupiter.api.Test;
  */
 class ClaudeUsageTest {
 
+    // A reached subscription limit and a per-minute limit share this body, so only the unified
+    // headers tell them apart; its shape is read from another client's source, not recorded.
+    private static final String RATE_LIMIT_BODY =
+            "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\","
+                    + "\"message\":\"This request would exceed your rate limit.\"}}";
+
     private final ClaudeAgent agent = new ClaudeAgent();
 
     @Test
@@ -29,7 +35,9 @@ class ClaudeUsageTest {
                         List.of(
                                 "{\"model\":\"answered-model\",\"stop_reason\":\"end_turn\","
                                         + "\"usage\":{\"input_tokens\":70,\"cache_read_input_tokens\":30,"
-                                        + "\"cache_creation_input_tokens\":10,\"output_tokens\":20}}"));
+                                        + "\"cache_creation_input_tokens\":10,\"output_tokens\":20}}"),
+                        200,
+                        Map.of());
 
         assertThat(usage).as("a generating request is read").isNotNull();
         assertThat(usage.modelAsked())
@@ -48,6 +56,7 @@ class ClaudeUsageTest {
                 .containsExactly(70L, 30L, 10L, 20L);
         assertThat(usage.complete()).as("whether the answer ended").isTrue();
         assertThat(usage.error()).as("whether the answer is an error").isFalse();
+        assertThat(usage.limitReached()).as("a normal answer reaches no limit").isNull();
     }
 
     @Test
@@ -65,7 +74,9 @@ class ClaudeUsageTest {
                                         + "\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"name\":\"Bash\"}}",
                                 "event: message_delta\ndata: {\"type\":\"message_delta\","
                                         + "\"usage\":{\"output_tokens\":5}}",
-                                "event: message_stop\ndata: {\"type\":\"message_stop\"}"));
+                                "event: message_stop\ndata: {\"type\":\"message_stop\"}"),
+                        200,
+                        Map.of());
 
         assertThat(usage).as("a generating request is read").isNotNull();
         assertThat(usage.input()).as("the input count").isEqualTo(7L);
@@ -75,9 +86,99 @@ class ClaudeUsageTest {
     }
 
     @Test
+    void answersTheReachedSubscriptionLimitAndItsResetFromTheUnifiedHeaders() {
+
+        final AnswerUsage usage =
+                agent.readUsage(
+                        "/v1/messages?beta=true",
+                        "{\"model\":\"asked-model\"}",
+                        false,
+                        List.of(RATE_LIMIT_BODY),
+                        429,
+                        Map.of(
+                                "anthropic-ratelimit-unified-status", "rejected",
+                                "anthropic-ratelimit-unified-reset", "1765443600"));
+
+        assertThat(usage).as("a refused generating request is read").isNotNull();
+        assertThat(usage.limitReached())
+                .as("the unified status rejected is the subscription's limit")
+                .isTrue();
+        assertThat(usage.limitResets())
+                .as("the reset Anthropic names, in epoch seconds, as UTC")
+                .isEqualTo("2025-12-11T09:00:00Z");
+    }
+
+    @Test
+    void answersNoLimitForAShortRateLimitWithoutTheUnifiedHeaders() {
+
+        final AnswerUsage usage =
+                agent.readUsage(
+                        "/v1/messages",
+                        "{\"model\":\"asked-model\"}",
+                        false,
+                        List.of(RATE_LIMIT_BODY),
+                        429,
+                        Map.of());
+
+        assertThat(usage).as("a refused generating request is read").isNotNull();
+        assertThat(usage.limitReached()).as("a per-minute limit is no usage limit").isNull();
+        assertThat(usage.limitResets()).as("no reset is guessed").isNull();
+    }
+
+    @Test
+    void answersNoLimitWhileTheUnifiedStatusStillAllows() {
+
+        // A 429 beside an allowing unified status is a per-minute limit; taking it as the
+        // subscription's would hold the agent back for hours.
+        final AnswerUsage usage =
+                agent.readUsage(
+                        "/v1/messages",
+                        "{\"model\":\"asked-model\"}",
+                        false,
+                        List.of(RATE_LIMIT_BODY),
+                        429,
+                        Map.of(
+                                "anthropic-ratelimit-unified-status", "allowed_warning",
+                                "anthropic-ratelimit-unified-reset", "1765443600"));
+
+        assertThat(usage).as("a refused generating request is read").isNotNull();
+        assertThat(usage.limitReached()).as("an allowing status is no usage limit").isNull();
+        assertThat(usage.limitResets()).as("no reset is taken without the limit").isNull();
+    }
+
+    @Test
+    void answersNoLimitForAnOverload() {
+
+        final AnswerUsage usage =
+                agent.readUsage(
+                        "/v1/messages",
+                        "{\"model\":\"asked-model\"}",
+                        false,
+                        List.of(
+                                "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\","
+                                        + "\"message\":\"Overloaded\"}}"),
+                        529,
+                        Map.of());
+
+        assertThat(usage).as("a refused generating request is read").isNotNull();
+        assertThat(usage.limitReached()).as("an overload is no usage limit").isNull();
+    }
+
+    @Test
+    void declaresTheUnifiedLimitHeaders() {
+
+        // Porelo passes on only the headers a definition declares; without these two the limit is
+        // never seen.
+        assertThat(agent.definition().usage().headers())
+                .as("the headers that tell Anthropic's usage limit apart")
+                .contains(
+                        "anthropic-ratelimit-unified-status", "anthropic-ratelimit-unified-reset");
+    }
+
+    @Test
     void readsNothingOfARequestThatGeneratesNothing() {
 
-        assertThat(agent.readUsage("/v1/models", "{}", false, List.of("{}")))
+        assertThat(agent.readUsage("/v1/models", "{}", false, List.of("{}"), 200, Map.of()))
                 .as("a request that generates nothing is not read")
                 .isNull();
     }
