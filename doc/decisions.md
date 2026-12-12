@@ -184,7 +184,8 @@ variable turns the queries off. Its other `reg.exe` calls run only on Windows it
 **What the image does:** a root-owned script at that path, its directories root's at 0755, answers exactly the two
 queries as Windows answers where no policy is set (that line on stderr, exit 1) and refuses every other call with
 exit 2. A later CLI that asks more is told nothing false, and its warning comes back. The update job stops a
-release whose binary no longer names the path, the keys, the answer it takes, `WSL_DISTRO_NAME` or the warning.
+release whose binary no longer names the path, the keys, the answer it takes, `WSL_DISTRO_NAME` or the warning;
+a key counts as named written out in full or, as from 2.1.332 on, assembled from a variable holding `ClaudeCode`.
 
 - **What it gives up:** a Windows administrator's `HKLM` or `HKCU\SOFTWARE\Policies\ClaudeCode` on a WSL host is
   not enforced in a task. It never was: a task cannot read the host's registry, and before this the CLI only kept

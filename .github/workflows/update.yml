@@ -252,20 +252,13 @@ jobs:
                       echo "STOP=Claude Code $VERSION could not be downloaded as pinned" >> "$GITHUB_ENV"
                       exit 0
                   fi
-                  missing=""
-                  for text in '/mnt/c/Windows/System32/reg.exe' \
-                      'HKLM\SOFTWARE\Policies\ClaudeCode' \
-                      'HKCU\SOFTWARE\Policies\ClaudeCode' \
-                      'unable to find the specified registry key or value' \
-                      'WSL_DISTRO_NAME' \
-                      'has no effect while the Windows registry cannot be read for managed settings'; do
-                      LC_ALL=C grep -aqF -- "$text" "$BIN" || missing="$missing [$text]"
-                  done
-                  if [ -z "$missing" ]; then
-                      echo "  OK    Claude Code $VERSION asks the registry as the stand-in answers"
-                  else
-                      echo "STOP=Claude Code $VERSION no longer names what the reg.exe stand-in answers:$missing" >> "$GITHUB_ENV"
-                  fi
+                  status=0
+                  missing="$(bash .github/scripts/registry-queries.sh "$BIN")" || status=$?
+                  case $status in
+                      0) echo "  OK    Claude Code $VERSION asks the registry as the stand-in answers" ;;
+                      1) echo "STOP=Claude Code $VERSION no longer names what the reg.exe stand-in answers:${missing#missing:}" >> "$GITHUB_ENV" ;;
+                      *) echo "STOP=Claude Code $VERSION could not be checked for the registry queries" >> "$GITHUB_ENV" ;;
+                  esac
 
             # Not -DskipTests: that also skips NativeCpuCheck and check-linkage, the checks that need the binary.
             - name: Native binary and packages
