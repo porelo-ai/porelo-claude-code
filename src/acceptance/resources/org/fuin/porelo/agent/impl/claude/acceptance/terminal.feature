@@ -31,16 +31,18 @@ Feature: What a person sees with this agent, before there is any credential
         Then within 30 seconds the terminal shows "subscription"
         When I press Enter
         Then within 30 seconds the terminal shows "prompted"
-        # The link as the login printed it, escape sequences and line breaks taken out, so a link wrapped across lines
-        # is read whole: its redirect is Anthropic's page that shows the code, never this machine.
+        # The link as the target of the hyperlink the login printed, which a wrapped line never breaks: Anthropic's
+        # sign-in page. Measured on 2.1.332: the link is only an opaque id on claude.ai, the redirect kept at
+        # Anthropic's end, so a redirect is checked only where the link still names one; the paste prompt above is
+        # what shows the login waits for a code.
         Then within 30 seconds this script exits zero:
             """
             id=$(podman ps -q --filter label=porelo.login.agent=claude | head -n 1)
             [ -n "$id" ] || { echo 'no login container is running'; exit 1; }
-            link=$(podman logs "$id" 2>&1 | sed 's/\x1b\][^\x07\x1b]*\(\x07\|\x1b\\\)//g; s/\x1b\[[0-9;?]*[a-zA-Z]//g' | tr -d '\r\n' | grep -oE 'redirect_uri=[^&]*' | head -n 1)
-            printf '%s\n' "$link"
-            [ -n "$link" ] || { echo 'the login printed no redirect_uri'; exit 1; }
-            printf '%s\n' "$link" | grep -qiE 'localhost|127\.0\.0\.1|%5B%3A%3A1%5D|\[::1\]' && { echo 'the redirect is this machine'; exit 1; }
+            link=$(podman logs "$id" 2>&1 | python3 -c 'import re, sys; m = re.search(r"\x1b\]8;[^;\x07\x1b]*;(https://[^\x07\x1b]+)", sys.stdin.read()); print(m.group(1) if m else "")')
+            printf '%s\n' "${link%%\?*}"
+            printf '%s\n' "$link" | grep -qE '^https://(claude\.ai|platform\.claude\.com)/oauth/authorize\?' || { echo 'the login printed no sign-in link of Anthropic'; exit 1; }
+            printf '%s\n' "$link" | grep -qiE 'redirect_uri=[^&]*(localhost|127\.0\.0\.1|%5B%3A%3A1%5D|\[::1\])' && { echo 'the redirect is this machine'; exit 1; }
             exit 0
             """
         When a script runs "podman stop -t 2 $(podman ps -q --filter label=porelo.login.agent=claude)"
