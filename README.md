@@ -32,8 +32,8 @@ sudo apt install porelo-agent-claude      # or: sudo dnf install porelo-agent-cl
 ## How it works
 
 It is an adapter, not Porelo: it describes the agent and shapes in Java only what the agent cannot
-express as data, and it depends on Porelo's published agent API and wire artifacts alone,
-never on Porelo's implementation.
+express as data, and it depends on Porelo's published agent API, agent support, agent wire and wire
+artifacts alone, never on Porelo's implementation; a test fails the build when its classes use any other Porelo package.
 
 Using it: [doc/using.md](doc/using.md). In detail: [doc/details.md](doc/details.md).
 
