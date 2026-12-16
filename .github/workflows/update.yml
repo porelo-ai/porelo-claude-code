@@ -202,14 +202,14 @@ jobs:
                       echo "STOP=the token URL or client id could not be read" >> "$GITHUB_ENV"
                       exit 0
                   fi
-                  # Its production endpoints, one object literal; the development one starts with localhost.
-                  BLOCK="$(LC_ALL=C grep -aoE 'BASE_API_URL:"https://api.anthropic.com",[^}]*' "$BIN" || true)"
-                  if printf '%s\n' "$BLOCK" | grep -qF "TOKEN_URL:\"$TOKEN_URL\"" \
-                          && printf '%s\n' "$BLOCK" | grep -qF "CLIENT_ID:\"$CLIENT_ID\""; then
-                      echo "  OK    Claude Code $VERSION renews at $TOKEN_URL as $CLIENT_ID"
-                  else
-                      echo "STOP=Claude Code $VERSION no longer names the token URL or client id the adapter renews with" >> "$GITHUB_ENV"
-                  fi
+                  # The development endpoints name localhost, so the full production URL is found only once.
+                  status=0
+                  missing="$(bash .github/scripts/cli-names.sh "$BIN" "$TOKEN_URL" "$CLIENT_ID")" || status=$?
+                  case $status in
+                      0) echo "  OK    Claude Code $VERSION renews at $TOKEN_URL as $CLIENT_ID" ;;
+                      1) echo "STOP=Claude Code $VERSION no longer names the token URL or client id the adapter renews with:${missing#missing:}" >> "$GITHUB_ENV" ;;
+                      *) echo "STOP=Claude Code $VERSION could not be checked for the token URL and client id" >> "$GITHUB_ENV" ;;
+                  esac
 
             # A task sets the waiver of the dangerous-rm check on purpose, and the log drops the notice
             # that it is set by its key and its opening words; a release that renames either shows it again.
@@ -232,11 +232,13 @@ jobs:
                       echo "STOP=the waiver notice's key or words could not be read" >> "$GITHUB_ENV"
                       exit 0
                   fi
-                  if LC_ALL=C grep -aqF "key:\"$KEY\"" "$BIN" && LC_ALL=C grep -aqF "$TEXT" "$BIN"; then
-                      echo "  OK    Claude Code $VERSION names the waiver notice $KEY"
-                  else
-                      echo "STOP=Claude Code $VERSION no longer names the waiver notice the log drops" >> "$GITHUB_ENV"
-                  fi
+                  status=0
+                  missing="$(bash .github/scripts/cli-names.sh "$BIN" "$KEY" "$TEXT")" || status=$?
+                  case $status in
+                      0) echo "  OK    Claude Code $VERSION names the waiver notice $KEY" ;;
+                      1) echo "STOP=Claude Code $VERSION no longer names the waiver notice the log drops:${missing#missing:}" >> "$GITHUB_ENV" ;;
+                      *) echo "STOP=Claude Code $VERSION could not be checked for the waiver notice" >> "$GITHUB_ENV" ;;
+                  esac
 
             # On a WSL host the waiver holds only while the image's reg.exe stand-in answers what the CLI asks;
             # a release that asks elsewhere, or decides WSL or an answer otherwise, would show it on a WSL host first.
