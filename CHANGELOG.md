@@ -33,6 +33,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Changed
 
+- The adapter builds against `porelo-wire-adapter` beside `porelo-wire`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names both, under Apache-2.0.
 - Both packages depend on Porelo 0.5.1~snapshot.651 or later, the first that asks the adapter for the task's usage and reads no provider's format itself, so the package manager refuses an older Porelo.
 - A task whose provider refuses its key ends its start within seconds instead of some three minutes, as Claude Code retries a request three times at most.
 - The adapter installs as `/usr/libexec/porelo/adapters/claude/adapter`, in a directory named as its describe names it, where Porelo finds it.

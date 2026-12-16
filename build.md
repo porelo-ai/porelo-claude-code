@@ -1,10 +1,10 @@
 # Building
 
 Nothing here needs a checkout of [Porelo](https://github.com/porelo-ai/porelo). This
-repository compiles against the **published agent contract** - `porelo-agent-api`
-and `porelo-wire` - resolved from Maven, and that is the property worth keeping: if
-a build here ever needs the Porelo sources, the split has been undone without
-anyone deciding to undo it.
+repository compiles against the **published agent contract** - `porelo-agent-api`,
+`porelo-wire` and `porelo-wire-adapter` - resolved from Maven, and that is the
+property worth keeping: if a build here ever needs the Porelo sources, the split
+has been undone without anyone deciding to undo it.
 
 ```
 ./mvnw -s settings.xml verify                     # unit tests
