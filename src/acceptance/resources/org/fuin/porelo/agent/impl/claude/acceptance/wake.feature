@@ -46,7 +46,7 @@ Feature: An agent at rest is woken by a message for it
             """
             screen=$(podman exec --user root "$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
             printf '%s\n' "$screen" | grep -qF 'bypass permissions on' || exit 1
-            ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel'
+            ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel'
             """
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
@@ -108,8 +108,8 @@ Feature: An agent at rest is woken by a message for it
             screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             if printf '%s\n' "$top" | grep -qF '/tmp/porelo-busy-done'; then
               printf '%s\n' "$screen" | grep -qF 'Bash(until [ -e /tmp/porelo-busy-done ]' && printf '%s\n' "$screen" | grep -qF 'Running…' \
-                && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel' && exit 0
-              if printf '%s\n' "$screen" | grep -qF 'bypass permissions on' && ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel'; then
+                && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel' && exit 0
+              if printf '%s\n' "$screen" | grep -qF 'bypass permissions on' && ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel'; then
                 echo 'the loop runs, but in the background: the agent is at rest'
               fi
             fi
@@ -129,7 +129,7 @@ Feature: An agent at rest is woken by a message for it
             top=$(podman top "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" args 2>&1)
             screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             printf '%s\n' "$top" | grep -qF '/tmp/porelo-busy-done' && printf '%s\n' "$screen" | grep -qF 'Running…' \
-              && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|Esc to cancel' \
+              && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel' \
               && ! printf '%s\n' "$screen" | grep -qF 'A message for you waits' && exit 0
             printf 'podman top:\n%s\nscreen, last lines:\n' "$top"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1

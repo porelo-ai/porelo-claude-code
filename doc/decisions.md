@@ -301,8 +301,8 @@ opens a pull request rather than publishing by itself.
 ## Waiting for a person is read from the question's own last line
 
 Porelo tells a person the agent is waiting for them from `session.waiting` in the agent's YAML: literal
-lines on the attached screen that only a question draws. Measured on 2.1.267 at a terminal, a
-question Claude Code puts ends with `Enter to select · ↑/↓ to navigate · Esc to cancel`, and its first-run consents with `Enter to confirm · Esc to cancel`. The rule is `Esc to cancel` in the last 5 lines. At work its last lines say `esc to interrupt`, never "cancel", and matching ignores case, so the rule cannot be the shorter `esc to`.
+lines on the attached screen that only a question draws. Measured on 2.1.345 at a terminal, a
+question Claude Code puts ends with `↑/↓ to navigate · enter to select · esc to cancel`; its first-run consents ended with `Enter to confirm · Esc to cancel` on 2.1.267 and are not measured since. The rule is `esc to cancel` in the last 5 lines. At work its last lines say `esc to interrupt`, never "cancel", and the waiting rule's matching ignores case, so it cannot be the shorter `esc to`. `at_rest`, which decides where Porelo may type a wake line, is matched with case, so its `lacks` holds the hint as the pinned release writes it.
 
 **Proven three ways.** `WaitingDeclarationTest` reads the declaration against the measured screens, and
 fails without it. By hand on the VM, Porelo read the agent as not waiting at rest and as waiting once it

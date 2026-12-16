@@ -125,19 +125,20 @@ session:
     # When the agent is at rest at its prompt, for Porelo to type its one wake line into the session
     # and only then; never where 'waiting' matches. Read from the last 20 lines of the screen, plain. Measured
     # on the VM at a terminal: its footer says "bypass permissions on" at rest and at work, and adds "esc to interrupt" while it works - thinking
-    # and during a tool call alike (a 'sleep 90' through Bash); a question box ends "Esc to cancel".
+    # and during a tool call alike (a 'sleep 90' through Bash); a question box ends "esc to cancel", in lower case
+    # from 2.1.345 on, and these are matched with case.
     at_rest:
         shows: ["bypass permissions on"]
-        lacks: ["esc to interrupt", "Esc to cancel"]
-    # What waiting for a person looks like on the attached screen, for Porelo to read. Measured on
-    # 2.1.267 at a terminal: a question it puts ends with "Enter to select · ↑/↓ to
-    # navigate · Esc to cancel", and the first-run consents with "Enter to confirm · Esc to cancel".
+        lacks: ["esc to interrupt", "esc to cancel"]
+    # What waiting for a person looks like on the attached screen, for Porelo to read, matched without regard to
+    # case. Measured on 2.1.345 at a terminal: a question it puts ends with "↑/↓ to navigate · enter to select · esc
+    # to cancel"; the first-run consents ended with "Enter to confirm · Esc to cancel" on 2.1.267, not measured since.
     # Both are gone once answered. At work its last lines say "esc to interrupt", never "cancel",
     # and at rest neither. Unattended there is no screen to read: a run that asks ends like one that
     # finished.
     waiting:
         screen:
-            - contains: "Esc to cancel"
+            - contains: "esc to cancel"
               in_last_lines: 5
               for: "an answer to its question"
         # 2.1.311 ends an unattended run with a result record whose result is the last reply

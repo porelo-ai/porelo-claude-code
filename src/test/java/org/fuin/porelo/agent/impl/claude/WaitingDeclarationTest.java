@@ -8,30 +8,33 @@ import org.junit.jupiter.api.Test;
 /**
  * The waiting declaration read against the screens it was written from.
  *
- * <p>Each screen is what the attached agent drew on 2.1.267, captured at a terminal - so a change
- * to the declaration that stops fitting what was measured fails here. Whether the agent still draws
- * these at the version it pins is the acceptance suite's question, not this one's.
+ * <p>Each screen is what the attached agent drew, captured at a terminal - the question on 2.1.345,
+ * its prompt on 2.1.267 - so a change to the declaration that stops fitting what was measured fails
+ * here. Whether the agent still draws these at the version it pins is the acceptance suite's
+ * question, not this one's.
  */
 class WaitingDeclarationTest {
 
     /** Asked to put a question, it asked with its question tool: the list, and how to answer it. */
     private static final String ASKING =
             """
-             ▐▛███▛█   Claude Code v2.1.267
-            ▝▜██████▀  Opus 5 (1M context) · API Usage Billing
+             ▐▛███▛█   Claude Code v2.1.345
+            ▝▜██████▀  z-ai/glm-5.3-flash · API Usage Billing
               ▝▝ ▝▝    /workspace
             ❯ Use your AskUserQuestion tool to ask me whether I prefer red or blue. Do nothing else.
             ────────────────────────────────────────────────────────────────────────────────
-             ☐ Color
-            Do you prefer red or blue?
-            ❯ 1. Red
-                 You prefer red.
-              2. Blue
-                 You prefer blue.
-              3. Type something.
-            ────────────────────────────────────────────────────────────────────────────────
-              4. Chat about this
-            Enter to select · ↑/↓ to navigate · Esc to cancel
+              Ask · Color
+              Do you prefer red or blue?
+              ❯ 1. Red
+                   You prefer red.
+                2. Blue
+                   You prefer blue.
+                3. Type something else
+              ↑/↓ to navigate · enter to select · esc to cancel
+
+
+
+
             """;
 
     /** At its prompt, having asked nothing - what the ready marker waits for. */
@@ -89,7 +92,7 @@ class WaitingDeclarationTest {
 
         // The same words in the conversation, above the last lines, are not a question on screen.
         final String quoted =
-                "It said: Enter to select · ↑/↓ to navigate · Esc to cancel\n" + AT_REST;
+                "It said: ↑/↓ to navigate · enter to select · esc to cancel\n" + AT_REST;
 
         assertThat(waiting().read(quoted).seen()).isEqualTo(Waiting.Seen.NOT_WAITING);
     }

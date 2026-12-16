@@ -87,6 +87,6 @@ class LastMessageDeclarationTest {
         // Porelo wakes an agent by its screen rules; the answer of a finished run must not change
         // which screens read as waiting.
         assertThat(new ClaudeAgent().definition().waiting().screen())
-                .containsExactly(new Waiting.Rule("Esc to cancel", 5, "an answer to its question"));
+                .containsExactly(new Waiting.Rule("esc to cancel", 5, "an answer to its question"));
     }
 }

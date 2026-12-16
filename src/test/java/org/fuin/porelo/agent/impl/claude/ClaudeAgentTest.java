@@ -474,7 +474,7 @@ class ClaudeAgentTest {
         final var atRest = agent.definition().atRest();
         assertThat(atRest).isNotNull();
         assertThat(atRest.shows()).containsExactly("bypass permissions on");
-        assertThat(atRest.lacks()).containsExactly("esc to interrupt", "Esc to cancel");
+        assertThat(atRest.lacks()).containsExactly("esc to interrupt", "esc to cancel");
         assertThat(
                         atRest.matches(
                                 "● PONG\n\n✻ Baked for 3s · done 7:39 AM\n────\n❯ \n────\n⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents"))
@@ -483,10 +483,10 @@ class ClaudeAgentTest {
                         atRest.matches(
                                 "  Bash(sleep 90)\n  ⎿  Running…\n❯ \n────\n⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents"))
                 .isFalse();
-        // A question open: Enter would answer it, so never at rest.
+        // A question open: Enter would answer it, so never at rest. Its hint as 2.1.345 writes it.
         assertThat(
                         atRest.matches(
-                                "❯ 1. Yes\n  2. No\nEnter to select · ↑/↓ to navigate · Esc to cancel\n⏵⏵ bypass permissions on (shift+tab to cycle)"))
+                                "❯ 1. Yes\n  2. No\n↑/↓ to navigate · enter to select · esc to cancel\n⏵⏵ bypass permissions on (shift+tab to cycle)"))
                 .isFalse();
     }
 

@@ -31,7 +31,7 @@ Feature: Porelo shows the agent waiting for a person, read by the agent's own de
         When I press Enter
         # Its question on its own screen first, with the kit's patience: how long the model takes to ask is
         # not what this proves, and when it never asks, this step prints the screen it drew instead.
-        Then the screen of task "asks" of "asks" shows "Esc to cancel"
+        Then the screen of task "asks" of "asks" shows "esc to cancel"
         And porelo shows the "claude" agent in task "asks" of "asks" waiting for a person
         When a script runs "porelo project remove asks --force"
         Then it exits zero
