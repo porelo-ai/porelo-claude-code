@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 import org.junit.jupiter.api.Test;
 
 /** Tests for {@link ClaudeContainerSetup}. */

@@ -3,7 +3,7 @@ package org.fuin.porelo.agent.impl.claude;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 
 /**
  * The settings that stop the CLI asking to be allowed to do what it was started to do.

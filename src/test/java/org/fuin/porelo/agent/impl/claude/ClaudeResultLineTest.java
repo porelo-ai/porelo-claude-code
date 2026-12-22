@@ -3,7 +3,7 @@ package org.fuin.porelo.agent.impl.claude;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 import org.junit.jupiter.api.Test;
 
 /** Tests for how the {@code result} record is said as a log line. */

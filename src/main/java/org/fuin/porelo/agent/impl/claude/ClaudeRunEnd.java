@@ -2,7 +2,7 @@ package org.fuin.porelo.agent.impl.claude;
 
 import java.util.Map;
 import org.fuin.porelo.agent.api.AgentEnd;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 import org.jspecify.annotations.Nullable;
 
 /** Reads how Claude's run ended from its {@code result} line. */

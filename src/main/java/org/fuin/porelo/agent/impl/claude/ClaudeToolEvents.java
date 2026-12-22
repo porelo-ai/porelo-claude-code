@@ -8,7 +8,7 @@ import java.util.Set;
 import org.fuin.porelo.agent.api.ToolEvent;
 import org.fuin.porelo.agent.api.ToolEvent.Kind;
 import org.fuin.porelo.agent.api.ToolEvent.Phase;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 import org.jspecify.annotations.Nullable;
 
 /**
