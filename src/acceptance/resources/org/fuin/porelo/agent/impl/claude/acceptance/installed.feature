@@ -21,7 +21,7 @@ Feature: The published package on a clean machine
         When a script runs "/usr/libexec/porelo/adapters/claude/adapter describe"
         Then it exits zero
         And its output contains '"adapter":"claude"'
-        And its output contains '"name":"agent","contract":"Agent","version":"8.0"'
+        And its output contains '"name":"agent","contract":"Agent","version":"8.1"'
         And its output contains '"image-layer","headless"'
         And its output contains '"credentialKinds":["oauth","api-key"]'
 

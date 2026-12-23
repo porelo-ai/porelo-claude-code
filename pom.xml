@@ -35,7 +35,7 @@
     </issueManagement>
 
     <properties>
-        <porelo.package.floor>0.5.1~snapshot.651</porelo.package.floor>
+        <porelo.package.floor>0.5.1~snapshot.718</porelo.package.floor>
         <!-- What distinguishes one snapshot package from the next.
              Without it every build of main produced the same 0.4.0~SNAPSHOT, so 'apt upgrade'
              saw nothing to do and whoever installed yesterday stayed on it until they purged.

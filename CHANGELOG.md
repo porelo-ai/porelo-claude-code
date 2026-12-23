@@ -12,6 +12,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Added
 
+- A task's Claude Code knows the MCP servers the project grants it: the adapter writes each into its settings with the address of Porelo's gateway and the task's own token, never the server's key.
 - The adapter tells Porelo when Claude Code's subscription has reached its usage limit and when it resets, from Anthropic's limit headers; a short rate limit, an overload or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.
 - On a WSL host a task's Claude Code keeps the rm waiver, as on a Linux host: a root-owned stand-in for `reg.exe` answers its two managed-settings queries as holding no policy and refuses everything else, and the update job stops a release that asks the registry otherwise.
@@ -33,12 +34,12 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Changed
 
-- The adapter answers Porelo over HTTP in the contract Agent 8.0 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
+- The adapter answers Porelo over HTTP in the contract Agent 8.1 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
 - The adapter builds against `porelo-wire-adapter`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names it and `porelo-wire`, under Apache-2.0.
-- Both packages depend on Porelo 0.5.1~snapshot.651 or later, the first that asks the adapter for the task's usage and reads no provider's format itself, so the package manager refuses an older Porelo.
+- Both packages depend on Porelo 0.5.1~snapshot.718 or later, the first that speaks Agent 8.1 and so hands a task's MCP servers to the adapter, so the package manager refuses an older Porelo.
 - A task whose provider refuses its key ends its start within seconds instead of some three minutes, as Claude Code retries a request three times at most.
 - The adapter installs as `/usr/libexec/porelo/adapters/claude/adapter`, in a directory named as its describe names it, where Porelo finds it.
-- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.0, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
+- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.1, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
 - Both packages depend, beside `porelo`, on a Porelo that speaks the major 8 of the agent contract, `porelo-agent-protocol` 8, since Porelo refuses an agent describing another major, so the package manager refuses that pairing before the first task.
 - An unattended task's log says each tool call with what it was called on - a command's first line, a file's path, a search's pattern, a todo list's size - and each result by its first line and length, or, when it failed, by `[failed]` and its first three lines so the cause shows, never its whole output; thinking shows nothing.
 - An unattended task's log shows what Claude Code says and does and no event as raw JSON: a command in the background is said when it starts and ends, a commit and a notice in words, its other events left out, and an event that reports an error or a warning always shown as such.

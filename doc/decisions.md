@@ -22,6 +22,7 @@ repository is built.
 | [Waiting for a person is read from the question's own last line](#waiting-for-a-person-is-read-from-the-questions-own-last-line) | the line only a question draws, in the last lines of the screen |
 | [A task that comes back continues its conversation](#a-task-that-comes-back-continues-its-conversation) | the session id read from Claude Code's own record, unattended or attached |
 | [The agent keeps no memory of its own in a task](#the-agent-keeps-no-memory-of-its-own-in-a-task) | what holds across tasks is the repository's reviewed `AGENTS.md` |
+| [The MCP servers of a task are named in the agent's own file](#the-mcp-servers-of-a-task-are-named-in-the-agents-own-file) | under the project in `.claude.json`, where a repository's `.mcp.json` does not replace them |
 | [Accepted risk: the CLI's rm check is waived in a task](#accepted-risk-the-clis-rm-check-is-waived-in-a-task) | a task never stops on it; the container, not the check, is the boundary |
 | [A WSL host's registry is answered as holding no policy](#a-wsl-hosts-registry-is-answered-as-holding-no-policy) | a root-owned stand-in for `reg.exe` answers the two policy queries and refuses the rest, so the waiver holds on WSL |
 | **On the host** | |
@@ -144,6 +145,25 @@ shows *"false"*, and Enter on that menu entry leaves it false and the file uncha
 - **Nothing in a task's home reaches the next task today:** a file left in one task's `/home/agent`
   was gone in the next, `.claude/projects` in the home with it. So the switch matters within a task stopped and
   started again, and for whatever a later change keeps or mounts.
+
+## The MCP servers of a task are named in the agent's own file
+
+Porelo hands the adapter the MCP servers a task may use, each with a name, the gateway's address and the task's own
+token for it. The adapter writes them into `.claude.json` in the agent's home, under
+`projects.<workspace>.mcpServers`, each with the address and the token as an `Authorization` header. The address is
+the same for all; the token alone says which server is meant. The server's real key never reaches the task. A file
+that names a server is readable by the agent alone, and a task without servers gets exactly the files it got
+before.
+
+That place, since the file is written anyway and an entry there is not replaced by the repository.
+
+Measured on the pinned 2.1.352 with two servers at one address: it sent each server its own token, read both tool
+lists and called a tool of each.
+
+**A repository's own entry with the same name:** Porelo's entry wins over the repository's `.mcp.json`; the address
+named there got no request.
+
+**What would change it:** a release that reads its servers from another place, or ranks the two entries otherwise.
 
 ## Accepted risk: the CLI's rm check is waived in a task
 

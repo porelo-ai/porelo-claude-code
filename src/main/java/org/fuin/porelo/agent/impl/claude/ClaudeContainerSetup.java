@@ -4,7 +4,9 @@ import java.util.List;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
+import org.fuin.porelo.agent.api.McpServer;
 import org.fuin.porelo.agent.api.SetupContext;
+import org.fuin.porelo.agent.support.ContainerSetupChecks;
 
 /**
  * What Claude Code needs in a fresh container before it will run.
@@ -27,6 +29,8 @@ import org.fuin.porelo.agent.api.SetupContext;
  */
 public class ClaudeContainerSetup implements ContainerSetup {
 
+    private static final ContainerSetupChecks CHECKS = new ContainerSetupChecks("Claude Code");
+
     @Override
     public List<ContainerFile> files(final SetupContext context) {
         // Only an API key is shown in the dialog the approval answers; an OAuth token travels in a
@@ -36,9 +40,10 @@ public class ClaudeContainerSetup implements ContainerSetup {
                                 && ClaudeCredentialExtractor.API_KEY.equals(credentialKind(context))
                         ? context.token()
                         : "";
-        final String firstRun = ClaudeFirstRun.document(context.workspace(), apiKey);
+        final List<McpServer> servers = CHECKS.mcpServers(context.mcpServers());
+        final String firstRun = ClaudeFirstRun.document(context.workspace(), apiKey, servers);
         return List.of(
-                apiKey.isEmpty()
+                apiKey.isEmpty() && servers.isEmpty()
                         ? ContainerFile.of(ClaudeFirstRun.FILE, firstRun)
                         : ContainerFile.secret(ClaudeFirstRun.FILE, firstRun),
                 ContainerFile.of(ClaudeSettings.FILE, ClaudeSettings.document(context.subagents())),

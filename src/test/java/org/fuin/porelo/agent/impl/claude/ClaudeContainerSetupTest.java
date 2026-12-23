@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
+import org.fuin.porelo.agent.api.McpServer;
+import org.fuin.porelo.agent.api.SetupContext;
 import org.fuin.porelo.contracts.base.Json;
 import org.junit.jupiter.api.Test;
 
@@ -276,5 +278,78 @@ class ClaudeContainerSetupTest {
         // guard cannot be satisfied by rejecting everything.
         assertThat(files("api-key")).isNotEmpty();
         assertThat(files("oauth")).isNotEmpty();
+    }
+
+    private static final String GATEWAY = "http://127.0.0.1:9420/mcp";
+
+    private static final List<McpServer> SERVERS =
+            List.of(
+                    new McpServer("tickets", GATEWAY, "porelo_pt_tickets"),
+                    new McpServer("wiki", GATEWAY, "porelo_pt_wiki"));
+
+    private static List<ContainerFile> withServers(
+            String token, String endpoint, List<McpServer> servers) {
+        return new ClaudeContainerSetup()
+                .files(
+                        new SetupContext(
+                                token, "oauth", "/workspace", endpoint, "anthropic", 0, servers));
+    }
+
+    private static Map<?, ?> projectOf(ContainerFile file) {
+        final Map<?, ?> root = (Map<?, ?>) Json.parse(file.content());
+        return (Map<?, ?>) ((Map<?, ?>) root.get("projects")).get("/workspace");
+    }
+
+    private static ContainerFile firstRun(List<McpServer> servers) {
+        return withServers(TOKEN, "", servers).stream()
+                .filter(file -> file.path().equals(ClaudeFirstRun.FILE))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    // Harm: a server the task may use is missing, or one is asked with the other's token. Under the
+    // project, since there a repository's own .mcp.json does not replace it.
+    @Test
+    void namesEachServerWithItsOwnTokenUnderTheProject() {
+        final ContainerFile file = firstRun(SERVERS);
+
+        assertThat(file.ownerOnly()).as("it holds the task's tokens").isTrue();
+        assertThat(projectOf(file).get("mcpServers"))
+                .isEqualTo(
+                        Map.of(
+                                "tickets", server("porelo_pt_tickets"),
+                                "wiki", server("porelo_pt_wiki")));
+    }
+
+    private static Map<String, Object> server(String token) {
+        return Map.of(
+                "type",
+                "http",
+                "url",
+                GATEWAY,
+                "headers",
+                Map.of("Authorization", "Bearer " + token));
+    }
+
+    @Test
+    void namesNoServerForATaskWithoutServers() {
+        final ContainerFile file = firstRun(List.of());
+
+        assertThat(projectOf(file).containsKey("mcpServers")).isFalse();
+        assertThat(file.ownerOnly()).as("it holds no token").isFalse();
+    }
+
+    // Harm: a value that leaves its place in the file, or a token repeated in an error.
+    @Test
+    void refusesAServersBadAddressOrTokenWithoutRepeatingIt() {
+        for (final McpServer bad :
+                List.of(
+                        new McpServer("tickets", "ftp://marker.example/mcp", "porelo_pt_x"),
+                        new McpServer("tickets", GATEWAY, "marker\"\nx"))) {
+            assertThatThrownBy(() -> firstRun(List.of(bad)))
+                    .as("the refused value must not be in the message")
+                    .isInstanceOf(AgentException.class)
+                    .hasMessageNotContaining("marker");
+        }
     }
 }

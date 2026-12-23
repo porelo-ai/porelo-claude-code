@@ -3,6 +3,7 @@ package org.fuin.porelo.agent.impl.claude;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.fuin.porelo.agent.api.McpServer;
 import org.fuin.porelo.contracts.base.Json;
 
 /**
@@ -14,7 +15,8 @@ import org.fuin.porelo.contracts.base.Json;
  * the wizard marked done, the task's token is used without question, phantom or not.
  *
  * <p><strong>This is the agent's own state, not the provider's.</strong> It would look the same
- * whoever served the model, which is why it is kept apart from the settings beside it.
+ * whoever served the model, which is why it is kept apart from the settings beside it. The task's
+ * MCP servers stand here too, since this is the file the CLI reads a project's servers from.
  */
 final class ClaudeFirstRun {
 
@@ -29,19 +31,25 @@ final class ClaudeFirstRun {
     private static final int KEY_TAIL = 20;
 
     /**
-     * Returns the document that marks the first run as done.
+     * Returns the document that marks the first run as done and names the task's MCP servers. With
+     * a server in it, it holds the task's token for that server.
      *
      * @param workspace Directory the agent works in.
      * @param apiKey Key the task puts in {@code ANTHROPIC_API_KEY}, or empty when it puts none.
+     * @param servers MCP servers the task may use, checked.
      * @return File content.
      */
-    static String document(String workspace, String apiKey) {
+    static String document(String workspace, String apiKey, List<McpServer> servers) {
 
         final Map<String, Object> project = new LinkedHashMap<>();
         // Asked once per directory. In a container that directory is new every time, so without
         // this every task begins by asking whether the operator trusts their own project.
         project.put("hasTrustDialogAccepted", true);
         project.put("allowedTools", List.of());
+        if (!servers.isEmpty()) {
+            // Here and not at the root: a repository's own .mcp.json does not replace these.
+            project.put("mcpServers", mcpServers(servers));
+        }
 
         final Map<String, Object> root = new LinkedHashMap<>();
         root.put("hasCompletedOnboarding", true);
@@ -62,5 +70,17 @@ final class ClaudeFirstRun {
             root.put("customApiKeyResponses", Map.of("approved", List.of(tail)));
         }
         return Json.write(root);
+    }
+
+    private static Map<String, Object> mcpServers(List<McpServer> servers) {
+        final Map<String, Object> entries = new LinkedHashMap<>();
+        for (final McpServer server : servers) {
+            final Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("type", "http");
+            entry.put("url", server.address());
+            entry.put("headers", Map.of("Authorization", "Bearer " + server.token()));
+            entries.put(server.name(), entry);
+        }
+        return entries;
     }
 }
