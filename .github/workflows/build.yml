@@ -10,7 +10,8 @@ on:
         branches: [main]
         # A release: v<version>, built and published to the 'releases' channel. Paths are not filtered for a tag.
         tags: ['v*']
-        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
+        # packages/: the request that moved the list has built the same tree already.
+        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**', 'packages/**']
     pull_request:
         branches: ['**']
         paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
