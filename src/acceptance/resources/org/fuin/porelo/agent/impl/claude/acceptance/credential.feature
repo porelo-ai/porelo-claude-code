@@ -152,9 +152,19 @@ Feature: A task authenticates without ever holding the credential
         # A question in a run nobody watches is a run that never ends. The kit stops it at the bound
         # and fails, instead of letting the suite hang with nothing to report. Through OpenRouter, the
         # key the suite holds; Claude Code's own default is Anthropic.
+        # The bound measures the unattended run, not the download of the agent's CLI: the task "warm" builds the
+        # project's image first, and a shell task gives the agent no prompt. A start killed while it
+        # builds leaves its task behind, which would refuse the project's removal in the next take, so both are
+        # cleared first.
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "PORELO_E2E_OPENROUTER_API_KEY" as "openrouter" of kind "api-key"
-        And a project called "unwatched" of class "guarded" with a file in it
+        When a script runs "porelo task remove porelo-unwatched_unwatched --force && porelo task remove porelo-unwatched_warm --force"
+        Then it exits zero
+        Given a project called "unwatched" of class "guarded" with a file in it
+        When a script runs "timeout -k 10 600 porelo task start warm --project unwatched --repository unwatched --agent claude --provider openrouter --attach shell --detach --clearance deny"
+        Then it exits zero
+        When a script runs "porelo task remove porelo-unwatched_warm --force"
+        Then it exits zero
         When a task nobody is watching is started in "unwatched" for the "claude" agent through "openrouter" and ends within 120 seconds
         And a script runs "porelo project remove unwatched --force"
         Then it exits zero
