@@ -70,7 +70,8 @@ You want to know why Claude Code gets no answer.
 |---|---|
 | `401 from the provider` | Anthropic refused the credential: it is wrong, expired, or of the other kind. Store the right one. |
 | `the sign-in … was revoked or has expired` | Sign in again with `porelo vault login claude`. |
-| `401 token not accepted` | A request came without this task's token. |
+| `HEAD …/api/hello -> 401 token not accepted` | Nothing: Claude Code asks this at a start, without the token, and works without the answer. |
+| `401 token not accepted` on any other request | A request came without this task's token. |
 | `401 this task's token expired at …` | The task outlived `--token-hours`. Start it with a longer one. |
 | `503` | The vault is locked or the entry was removed. Run `porelo vault unlock`. |
 

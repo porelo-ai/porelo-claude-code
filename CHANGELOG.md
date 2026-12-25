@@ -34,6 +34,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Changed
 
+- Claude Code reaches its provider at the URL of the task's own broker instead of a unix socket mounted into the task, with an API key and a subscription alike.
 - The adapter answers Porelo over HTTP in the contract Agent 8.1 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
 - The adapter builds against `porelo-wire-adapter`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names it and `porelo-wire`, under Apache-2.0.
 - Both packages depend on Porelo 0.5.1~snapshot.718 or later, the first that speaks Agent 8.1 and so hands a task's MCP servers to the adapter, so the package manager refuses an older Porelo.

@@ -15,8 +15,8 @@ repository is built.
 | **The task container** | |
 | [A task gets its credential in a variable and no credential file](#a-task-gets-its-credential-in-a-variable-and-no-credential-file) | the CLI reads the variable and ignores the file, for both kinds |
 | [Why this agent needs container setup at all](#why-this-agent-needs-container-setup-at-all) | it calls the vendor before a session, and a fresh container has never logged in |
-| [What was actually proven about brokering this agent](#what-was-actually-proven-about-brokering-this-agent) | which transport, which credential kind, against what |
-| [`api.anthropic.com` stays reachable, and a log intake is refused](#apianthropiccom-stays-reachable-and-a-log-intake-is-refused) | the CLI quits without it; the task's token is all a deny would keep in |
+| [What was actually proven about brokering this agent](#what-was-actually-proven-about-brokering-this-agent) | a URL, with either credential kind, against what |
+| [`api.anthropic.com` stays reachable, and a log intake is refused](#apianthropiccom-stays-reachable-and-a-log-intake-is-refused) | the CLI connects there on its own and works without it; the task's token is all a deny would keep in |
 | [The API-key dialog is answered, because the key is the task's own](#the-api-key-dialog-is-answered-because-the-key-is-the-tasks-own) | the key shown is a phantom token, and the recommended answer refuses it |
 | [Reaching work is checked by what the screen shows, not by the dialogs known](#reaching-work-is-checked-by-what-the-screen-shows-not-by-the-dialogs-known) | a declared marker, waited for attended; proven to fail against the dialog put back |
 | [Waiting for a person is read from the question's own last line](#waiting-for-a-person-is-read-from-the-questions-own-last-line) | the line only a question draws, in the last lines of the screen |
@@ -63,31 +63,32 @@ installed and started.
 Written down because "verified" without the shape of the verification is a claim rather than a
 record.
 
-It honors **both** a base URL and a unix socket, with **either** credential kind - an API key or a
-subscription token - **including a token minted for the task** rather than the real credential. That
-is why `claude.yaml` sets `ANTHROPIC_UNIX_SOCKET` and `ANTHROPIC_BASE_URL` together: the socket
-selects the transport, and without the base URL the CLI falls back to its compiled-in endpoint.
-That fallback was measured - it resolved `api.anthropic.com` 184 times in one run and never touched
-the socket.
+It honors a base URL with **either** credential kind - an API key or a subscription token - **including
+a token minted for the task** rather than the real credential. So `claude.yaml` declares a URL and sets
+`ANTHROPIC_BASE_URL` to the task's own broker on the host; without it the CLI falls back to its
+compiled-in endpoint. Measured on 2.1.352 through the broker to OpenRouter, in a task that cannot resolve
+`api.anthropic.com`: the model answered at a terminal with the token in either variable, and unattended.
+
+The CLI takes a unix socket too. The URL is used, since it serves every agent alike and needs nothing
+mounted into the task.
+
+At each start the CLI sends one `HEAD /api/hello` to the base URL, without the token. The broker refuses it
+with a 401, and the session works all the same.
 
 ## `api.anthropic.com` stays reachable, and a log intake is refused
 
-**`api.anthropic.com` is reachable from the container on purpose.** Before it starts interactively,
-the CLI opens a connection to that host, ignoring both the base URL and the socket. Measured in one
-container, only the reachability of that one name differing:
+**`api.anthropic.com` is reachable from the container on purpose.** The CLI asks for that host on its own,
+whatever the base URL says; its model requests go to the base URL. It does not need the host: measured on
+2.1.352 at a terminal, a session starts and reaches its prompt where the name does not resolve, and where it
+resolves and nothing listens.
 
-| `api.anthropic.com` | interactive `claude` |
-|---|---|
-| not resolvable | `ENOTFOUND`, quits |
-| resolvable, nothing listening | `ConnectionRefused`, quits |
-| reachable | starts normally |
+Denying it would still gain nothing. What a deny would keep inside is the task's token, which is random,
+ends with the task and is worth nothing to Anthropic. The real credential never enters the container.
 
-What a deny would keep inside is the task's token, which is random, ends with the task and is worth
-nothing to Anthropic. The real credential never enters the container. `platform.claude.com` is the
-same case: it is contacted before an interactive session starts, and the CLI quits without it. Its
-token endpoint is reachable from a task, so what keeps a renewal out of the task is that the task holds
-no refresh token; `subscription.feature` signs in a subscription against a stand-in endpoint, searches
-the task for every token, and sees only the host renew.
+`platform.claude.com` stays reachable because the CLI needs it: it is contacted before an interactive
+session starts, and the CLI quits without it. Its token endpoint is reachable from a task, so what keeps a
+renewal out of the task is that the task holds no refresh token; `subscription.feature` signs in a
+subscription against a stand-in endpoint, searches the task for every token, and sees only the host renew.
 
 **A Datadog log intake is refused, not left out.** Measured on 2.1.236, the CLI resolves
 `http-intake.logs.us5.datadoghq.com` during a normal run and works without it. It is declared under
@@ -179,8 +180,7 @@ the adapter's deny rules in place, and changed nothing in the settings' `env`. S
 effect.
 
 - **The exposure:** an `rm` whose variable is empty removes what the agent may write under `/`: the workspace, its
-  home, and the two mounts it writes, its own mailbox and the directory of the vault's socket. Nothing else of the
-  host is mounted writable.
+  home, and its own mailbox. Nothing else of the host is mounted where the agent may write.
 - **Why it stays:** the check reads only the text of an `rm` and is no boundary; the container and its egress are,
   and the workspace is a clone whose work leaves only through the gate. A person at a terminal outside a task keeps
   the check, since nothing sets the variable there.

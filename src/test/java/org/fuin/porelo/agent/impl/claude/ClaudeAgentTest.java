@@ -11,6 +11,7 @@ import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.AgentRegistry;
 import org.fuin.porelo.agent.api.Credential;
 import org.fuin.porelo.agent.api.ProviderDefinition;
+import org.fuin.porelo.agent.api.ProviderRoute;
 import org.fuin.porelo.agent.api.RunRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,8 +91,11 @@ class ClaudeAgentTest {
         assertThat(agent.definition().provider()).isNotNull();
         assertThat(agent.definition().provider().dialect()).isEqualTo("anthropic-messages");
         assertThat(agent.definition().provider().defaultProvider()).isEqualTo("anthropic");
-        assertThat(agent.definition().provider().socketEnvironment())
-                .isEqualTo("ANTHROPIC_UNIX_SOCKET");
+        // A socket variable beside the URL would name a file nobody mounts.
+        assertThat(agent.definition().provider().endpoint()).isEqualTo(ProviderRoute.Endpoint.URL);
+        assertThat(agent.definition().provider().socketEnvironment()).isNullOrEmpty();
+        assertThat(agent.definition().provider().baseUrlEnvironment())
+                .isEqualTo("ANTHROPIC_BASE_URL");
     }
 
     @Test

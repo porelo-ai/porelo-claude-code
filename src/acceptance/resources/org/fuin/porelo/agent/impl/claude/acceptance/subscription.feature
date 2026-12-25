@@ -187,10 +187,11 @@ Feature: A subscription is renewed only on the host
             """
             set -eu
             command -v curl >/dev/null
-            test -S "$ANTHROPIC_UNIX_SOCKET"
+            test -z "${ANTHROPIC_UNIX_SOCKET:-}"
+            test -n "$ANTHROPIC_BASE_URL"
             test -n "$CLAUDE_CODE_OAUTH_TOKEN"
             for request in 1 2; do
-                reply=$(printf 'header = "Authorization: Bearer %s"\n' "$CLAUDE_CODE_OAUTH_TOKEN" | curl --config - --silent --show-error --max-time 10 --unix-socket "$ANTHROPIC_UNIX_SOCKET" --data 'grant_type=refresh_token&refresh_token=not-a-token' --write-out '\n%{http_code}' http://platform.claude.com/v1/oauth/token)
+                reply=$(printf 'header = "Authorization: Bearer %s"\n' "$CLAUDE_CODE_OAUTH_TOKEN" | curl --config - --silent --show-error --noproxy '*' --max-time 10 --data 'grant_type=refresh_token&refresh_token=not-a-token' --write-out '\n%{http_code}' "$ANTHROPIC_BASE_URL/v1/oauth/token")
                 status=$(printf '%s\n' "$reply" | tail -1)
                 test "$status" = 403 && printf '%s\n' "$reply" | grep -qF 'the broker holds this credential and buys or renews its tokens itself' || { echo "broker request $request: HTTP=$status"; exit 1; }
             done

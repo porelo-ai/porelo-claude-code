@@ -158,16 +158,12 @@ provider:
     # its provider does.
     dialect: anthropic-messages
 
-    # A socket: a file the container mounts, invisible to anything that cannot open it. It needs no
-    # firewall hole, no plaintext hop across the namespace boundary, and its 0600 permissions are
-    # the access control. An agent that can only be given a URL declares 'url' instead and is
-    # served by a relay in its own network namespace.
-    endpoint: socket
-    socket_env: ANTHROPIC_UNIX_SOCKET
+    # A URL: the address of the task's own broker on the host, which answers only a request that carries
+    # the task's token, over a connection of the account that runs the task. Claude Code could take a unix
+    # socket too; one way serves every agent, and nothing has to be mounted for it.
+    endpoint: url
 
-    # Both are set on purpose. The socket variable only selects the transport; without the base
-    # URL, Claude Code falls back to its compiled-in endpoint - measured, it then resolved
-    # api.anthropic.com 184 times in one run and never touched the socket.
+    # Without it, Claude Code falls back to its compiled-in endpoint, api.anthropic.com.
     base_url_env: ANTHROPIC_BASE_URL
 
     # The variable the credential is read from is a fact about THIS CLI, not about whoever serves
@@ -179,9 +175,8 @@ provider:
         _default: ANTHROPIC_API_KEY
         oauth: CLAUDE_CODE_OAUTH_TOKEN
 
-# api.anthropic.com is not listed: the provider declares its own host, and it is withheld from
-# the firewall while the proxy is in use so that an agent ignoring the redirect shows up as a
-# dropped connection rather than as an unexplained authentication error.
+# api.anthropic.com is not listed: the provider declares its own host, and it stays reachable on
+# purpose (doc/decisions.md, "`api.anthropic.com` stays reachable, and a log intake is refused").
 allowed_domains:
     # Contacted before an interactive session starts. Without it the CLI reports it cannot
     # reach Anthropic and quits, whatever the credential is.
