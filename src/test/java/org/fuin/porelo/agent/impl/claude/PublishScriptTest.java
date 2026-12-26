@@ -4,16 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.math.BigInteger;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,10 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
 class PublishScriptTest {
 
     private static final String PACKAGE = "porelo-agent-claude";
-
-    private static final String INDEX = "/artifactory/porelo-dist-deb/dists/releases/main/binary-";
-
-    private final Map<String, String> indexes = new ConcurrentHashMap<>();
 
     private final List<String> uploads = new CopyOnWriteArrayList<>();
 
@@ -49,10 +41,6 @@ class PublishScriptTest {
                     if (exchange.getRequestMethod().equals("PUT")) {
                         uploads.add(path.replaceAll(";.*", "").replaceAll(".*/", ""));
                         exchange.sendResponseHeaders(201, -1);
-                    } else if (indexes.containsKey(path)) {
-                        final byte[] body = indexes.get(path).getBytes(StandardCharsets.UTF_8);
-                        exchange.sendResponseHeaders(200, body.length);
-                        exchange.getResponseBody().write(body);
                     } else {
                         exchange.sendResponseHeaders(404, -1);
                     }
@@ -63,7 +51,11 @@ class PublishScriptTest {
         ScriptRuns.stub(dir.resolve("bin"), "dpkg-deb", "sed -n \"s/^$3: //p\" \"$2\"\n");
         build("amd64", "x86_64", PACKAGE);
         build("arm64", "aarch64", PACKAGE + "-arm64");
-        indexes.put(INDEX + "amd64/Packages", entry("other_1_amd64.deb", "0"));
+        left(
+                "amd64/" + deb("amd64"),
+                "amd64/" + PACKAGE + "-1.0.0-1.x86_64.rpm",
+                "arm64/" + deb("arm64"),
+                "arm64/" + PACKAGE + "-1.0.0-1.aarch64.rpm");
     }
 
     @AfterEach
@@ -74,7 +66,7 @@ class PublishScriptTest {
     @Test
     void theFirstReleaseWithArm64UploadsBothArchitectures() throws Exception {
 
-        final ScriptRuns.Run run = upload();
+        final ScriptRuns.Run run = script("upload");
 
         assertThat(run.exit()).as("exit of the script:%n%s", run.output()).isZero();
         assertThat(uploads)
@@ -104,45 +96,82 @@ class PublishScriptTest {
     }
 
     @Test
-    void aReleasePublishedWithOtherBytesIsNeverReplaced() throws Exception {
-        indexes.put(INDEX + "arm64/Packages", entry(deb("arm64"), "0".repeat(64)));
+    void aReleaseThatWasNeverAskedForIsNotUploaded() throws Exception {
+        Files.delete(dir.resolve("publish/left"));
 
-        assertRefusedBeforeAnyUpload("published already, with other bytes");
+        assertRefusedBeforeAnyUpload("only after 'left' named");
     }
 
     @Test
-    void aReleaseIndexThatCannotBeReadStopsTheRelease() throws Exception {
-        indexes.clear();
+    void aFileThatIsNoPackageOfThisReleaseIsNotUploaded() throws Exception {
+        Files.writeString(dir.resolve("publish/left"), "publish/amd64/other.deb\n");
 
-        assertRefusedBeforeAnyUpload("the release index of amd64 could not be read");
+        assertRefusedBeforeAnyUpload("none of this release's packages");
     }
 
     @Test
-    void aReleaseBrokenOffAfterOneArchitectureIsFinished() throws Exception {
-        indexes.merge(
-                INDEX + "amd64/Packages",
-                entry(deb("amd64"), sha256(dir.resolve("publish/amd64").resolve(deb("amd64")))),
-                String::concat);
+    void aReleaseBrokenOffAfterOnePackageUploadsOnlyTheOthers() throws Exception {
+        left("arm64/" + deb("arm64"), "arm64/" + PACKAGE + "-1.0.0-1.aarch64.rpm");
 
-        final ScriptRuns.Run run = upload();
+        final ScriptRuns.Run run = script("upload");
 
         assertThat(run.exit()).as("exit of the script:%n%s", run.output()).isZero();
         assertThat(uploads)
-                .as("the files uploaded beside the .deb that stands")
-                .contains(deb("arm64"))
-                .doesNotContain(deb("amd64"));
+                .as("the packages uploaded, after the bills that keep one name")
+                .filteredOn(name -> !name.endsWith(".cdx.json"))
+                .containsExactly(deb("arm64"), PACKAGE + "-1.0.0-1.aarch64.rpm");
+        assertThat(uploads.getLast()).as("the last upload").endsWith(".rpm");
+    }
+
+    @Test
+    void theReleaseToolIsAskedForEachPackageWithItsPlace() throws Exception {
+        ScriptRuns.stub(dir.resolve("bin"), "java", "printf '%s\\n' \"$@\"\n");
+
+        final ScriptRuns.Run run = script("left");
+
+        assertThat(run.exit()).as("exit of the script:%n%s", run.output()).isZero();
+        final String pool = "porelo-dist-deb/pool/main/p/" + PACKAGE + "/";
+        final String rpms = "porelo-dist-rpm/releases/";
+        assertThat(Files.readAllLines(dir.resolve("publish/left")))
+                .as("what the tool was given: every package with its target, and no bill")
+                .containsExactly(
+                        "-cp",
+                        "tools",
+                        "org.fuin.porelo.release.Main",
+                        "artifactory",
+                        "left",
+                        "publish/amd64/" + deb("amd64"),
+                        pool,
+                        "publish/amd64/" + PACKAGE + "-1.0.0-1.x86_64.rpm",
+                        rpms,
+                        "publish/arm64/" + deb("arm64"),
+                        pool,
+                        "publish/arm64/" + PACKAGE + "-1.0.0-1.aarch64.rpm",
+                        rpms);
+    }
+
+    @Test
+    void aReleaseTheToolRefusesEndsTheStep() throws Exception {
+        ScriptRuns.stub(dir.resolve("bin"), "java", "echo refused >&2\nexit 1\n");
+
+        assertThat(script("left").exit()).as("exit of the script").isNotZero();
     }
 
     private void assertRefusedBeforeAnyUpload(final String reason) throws Exception {
-        final ScriptRuns.Run run = upload();
+        final ScriptRuns.Run run = script("upload");
         assertThat(run.exit()).as("exit of the script:%n%s", run.output()).isNotZero();
         assertThat(run.output()).as("why it stopped").contains(reason);
         assertThat(uploads).as("the files uploaded before it stopped").isEmpty();
     }
 
-    private ScriptRuns.Run upload() throws Exception {
+    private void left(final String... files) throws IOException {
+        Files.writeString(
+                dir.resolve("publish/left"), "publish/" + String.join("\npublish/", files) + "\n");
+    }
+
+    private ScriptRuns.Run script(final String command) throws Exception {
         return ScriptRuns.run(
-                "bash \"$SCRIPT\" upload " + PACKAGE + " releases publish\n",
+                "bash \"$SCRIPT\" " + command + " " + PACKAGE + " releases publish\n",
                 dir,
                 Map.of(
                         "SCRIPT",
@@ -151,6 +180,8 @@ class PublishScriptTest {
                         ScriptRuns.pathWith(dir.resolve("bin")),
                         "JF_URL",
                         "http://127.0.0.1:" + server.getAddress().getPort(),
+                        "RELEASE_CLASSPATH",
+                        "tools",
                         "JF_ACCESS_TOKEN",
                         "marker"));
     }
@@ -166,20 +197,5 @@ class PublishScriptTest {
 
     private static String deb(final String architecture) {
         return PACKAGE + "_1.0.0_" + architecture + ".deb";
-    }
-
-    private static String entry(final String file, final String sha256) {
-        return "Package: any\nFilename: pool/main/p/"
-                + PACKAGE
-                + "/"
-                + file
-                + "\nSHA256: "
-                + sha256
-                + "\n\n";
-    }
-
-    private static String sha256(final Path file) throws Exception {
-        final byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
-        return String.format("%064x", new BigInteger(1, digest));
     }
 }
