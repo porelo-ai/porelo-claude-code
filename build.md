@@ -22,6 +22,11 @@ porelo-agent-claude_0.5.4~snapshot.0_amd64.deb
 porelo-agent-claude-0.5.4~snapshot.0-1.x86_64.rpm
 ```
 
+**The packages are for the machine that builds them**: `amd64` and `x86_64` on x86-64, `arm64` and `aarch64` on
+arm64, each with the download and digest of its own architecture; on any other the build fails. The Build makes both,
+installs the arm64 ones beside Porelo's in its `arm64` job, and publishes the two together or neither. The acceptance
+suites run on x86-64. The arm64 bill is published as `porelo-agent-claude-arm64.cdx.json`.
+
 **The package version is this agent's own**, not Porelo's. An agent released against
 an unchanged CLI is still an upgrade, and a Porelo release does not move it. `~`
 rather than `-` before `SNAPSHOT` because dpkg and rpm sort `~` below everything;
@@ -33,16 +38,18 @@ instead, so `dpkg -s porelo-agent-claude` and `rpm -qi` still answer it.
 
 ## Bumping the CLI version
 
-`src/main/resources/agent/claude.yaml` pins one version and one digest:
+`src/main/resources/agent/claude.yaml` pins one version, and one digest per package:
 
 ```yaml
 install:
   version: "${agent.cli.version}"
   artifacts:
-    - url: https://downloads.claude.ai/claude-code-releases/${agent.cli.version}/linux-x64/claude
-      sha256: "6c8818fa…"
+    - url: https://downloads.claude.ai/claude-code-releases/${agent.cli.version}/${agent.cli.platform}/claude
+      sha256: "${agent.cli.sha256}"
       license: "SEE LICENSE IN README.md"
 ```
+
+Maven fills in the build of the machine's architecture; `pom.xml` holds the digests of both.
 
 Anthropic publishes a per-version `manifest.json` carrying a SHA-256 per
 platform, at
@@ -50,21 +57,20 @@ platform, at
 this is verifiable rather than trusted. Until it is bumped, every image build
 installs the same bytes.
 
-**Three lines change, and none is typed.** Porelo's release tool does it, resolved with the
+**The version, both digests and the module's own version change in `pom.xml`, and none is typed.** Porelo's release tool does it, resolved with the
 machine tooling:
 
 ```
 ./mvnw -s settings.xml -Pci-tools dependency:build-classpath -Dmdep.outputFile=target/cp.txt
-java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main update 2.1.267
+java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main update --pin claude 2.1.267
 ```
 
 What this agent differs in - where upstream is read, where the digest is read - is data, the
-`porelo.release.*` properties beside `agent.cli.version` in `pom.xml`. It reads the digest from that release's manifest and the license from npm's entry for that
-version, writes the `agent.cli.version` property in `pom.xml` and the `sha256` and `license` here,
-and leaves a diff to review. The license lands in the bill, where the update gate stops on a change
-to it. It
-refuses a version that does not exist, one published without a `linux-x64` build,
-and anything it cannot write in exactly one place. `--dry-run` says what it would do.
+`porelo.release.*` properties beside `agent.cli.version` in `pom.xml`. It reads both digests from that
+release's manifest, writes them and the `agent.cli.version` property in `pom.xml`, and leaves a diff to
+review. The license here is not moved: `check-pin` compares it with npm's entry for that version, and an
+update stops until a person has written the new one. It refuses a version that does not exist, one
+published without a `linux-x64` or a `linux-arm64` build, and anything it cannot write in exactly one place. `--dry-run` says what it would do.
 
 Everything else naming the version - the definition's `install` section, the download
 URL, the description in both packages - is filtered from that one property and cannot
@@ -150,14 +156,14 @@ one says which condition stopped it. Merging is what publishes.
 
 An update merges itself once it is green. The run opens its request with a one-hour token of the GitHub App
 `porelo-update`, so the request's Build runs, and sets it to merge; GitHub squashes it onto `main` when the
-check *Build and unit tests* is green, and the push that makes publishes Claude Code. A red request stays
-open, and one the run stopped is never set to merge: its text says why. A request left behind by another push
+checks *Build and unit tests* and *Build and unit tests on arm64* are green, and the push that makes publishes
+Claude Code. A red request stays open, and one the run stopped is never set to merge: its text says why. A request left behind by another push
 waits; the next run on the same version opens a fresh one, while a newer version gets a request of its own and
 leaves the older one open.
 
 **The pinned Ubuntu packages move the same way, once a day.** `packages.yml` resolves
-`packages/ubuntu-24.04.list` anew from the root packages in `packages/ubuntu-24.04.roots` and opens a request
-only for a list that installs in a fresh container. It and `package-list.sh` are copies of porelo-buildtools'
+`packages/ubuntu-24.04.list` and, on an arm64 runner, `packages/ubuntu-24.04-arm64.list` anew from the root
+packages in the `.roots` file beside each and opens a request only for a list that installs in a fresh container. It and `package-list.sh` are copies of porelo-buildtools'
 master, changed there first; `check-shared` refuses a copy that differs. Merging a package request starts no
 Build on `main` and publishes nothing.
 
@@ -167,10 +173,12 @@ Switched on in this order:
    `PORELO_UPDATE_APP_ID` and `PORELO_UPDATE_APP_PRIVATE_KEY` are available to it. Without them both jobs stop
    red.
 2. *Settings > General*: auto-merge and squash merging are allowed.
-3. A ruleset on `main` requires the status check *Build and unit tests* and branches to be up to date, with
-   squash as the only merge method, no required review and a bypass for whoever pushes to `main` directly, not
+3. A ruleset on `main` requires the status checks *Build and unit tests* and *Build and unit tests on arm64* and
+   branches to be up to date, with squash as the only merge method, no required review and a bypass for whoever pushes to `main` directly, not
    for the app. Without that rule the package job stops red, and so does an update that would merge itself;
-   the request stays open. A request the Build ignores, of documents or of `.github/` alone, never gets that
+   the request stays open. Both ask only whether some check is required: with the arm64 one missing from the
+   rule, a request whose arm64 job is red merges, and `main` publishes neither architecture. A request the
+   Build ignores, of documents or of `.github/` alone, never gets that
    check and is merged by somebody with the bypass. A ruleset of the organization that asks for a review
    exempts the app.
 4. *Propose the pinned Ubuntu packages* is dispatched once, and its request is watched until it has merged
@@ -188,8 +196,8 @@ quietly did not install cannot pass.
 
 ## Publishing
 
-Where `PORELO_PUBLISH` is `true`, a push to `main` uploads the two packages to Artifactory, into the **same repositories
-Porelo itself publishes to** - `porelo-dist-deb` and `porelo-dist-rpm`. They belong
+Where `PORELO_PUBLISH` is `true`, a push to `main` uploads the four packages, two for each
+architecture, to Artifactory once both builds are green, into the **same repositories Porelo itself publishes to** - `porelo-dist-deb` and `porelo-dist-rpm`. They belong
 together: this package declares `Depends: porelo`, so split across repositories an
 operator would have to configure both for the dependency to resolve.
 
@@ -201,7 +209,8 @@ fails the build), the variable `JF_URL` (the platform url, **without** `/artifac
 the secret `JF_ACCESS_TOKEN`. The
 token needs Read, Deploy/Cache, **Annotate** and **Delete** on both repositories -
 Annotate because the Debian index is driven by properties, Delete because the bill's
-file name, `porelo-agent-claude.cdx.json`, is stable and every build overwrites it.
+file names, `porelo-agent-claude.cdx.json` and `porelo-agent-claude-arm64.cdx.json`, are stable and every
+build overwrites them.
 
 `.github/workflows/artifactory-smoke.yml` checks all of that in about twenty seconds,
 without building anything. Run it after rotating the token, or before wondering why a

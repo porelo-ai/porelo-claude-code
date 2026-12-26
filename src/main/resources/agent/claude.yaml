@@ -216,14 +216,14 @@ install:
     # SHA-256 per platform, so this is verifiable rather than trusted:
     #   https://downloads.claude.ai/claude-code-releases/<version>/manifest.json
     #
-    # Bumping it is a one-line change plus the new digest, and until it is bumped every
+    # Bumping it changes the version and each architecture's digest in the pom, and until it is bumped every
     # image build installs the same bytes. `porelo agents --supply-chain` reports what is
     # pinned here, so "which version ran" is answerable from the definition rather than
     # from a build log that may no longer exist.
     version: "${agent.cli.version}"
     artifacts:
-        - url: https://downloads.claude.ai/claude-code-releases/${agent.cli.version}/linux-x64/claude
-          sha256: "8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa"
+        - url: https://downloads.claude.ai/claude-code-releases/${agent.cli.version}/${agent.cli.platform}/claude
+          sha256: "${agent.cli.sha256}"
           license: "SEE LICENSE IN README.md"
           # Root's, outside the home: what the agent in a task writes never picks what the next start
           # runs, and a self-update fails to write over it. Fetched in the root part of the image,

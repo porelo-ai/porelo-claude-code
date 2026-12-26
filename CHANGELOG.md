@@ -12,6 +12,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Added
 
+- `porelo-agent-claude` is published for arm64 too, as a .deb and an .rpm beside the x86-64 ones, and a task there runs the arm64 build of Claude Code at the pinned version and digest.
 - A task's Claude Code knows the MCP servers the project grants it: the adapter writes each into its settings with the address of Porelo's gateway and the task's own token, never the server's key.
 - The adapter tells Porelo when Claude Code's subscription has reached its usage limit and when it resets, from Anthropic's limit headers; a short rate limit, an overload or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.

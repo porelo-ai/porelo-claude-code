@@ -82,10 +82,10 @@ jobs:
                   set -eu
                   # A dispatch answers for the channel, so 'major' is still measured against what is pinned.
                   if [ -n "${VERSION:-}" ]; then
-                      java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main upstream-version \
+                      java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main upstream-version --pin claude \
                           --channel "$CHANNEL" --upstream "$VERSION"
                   else
-                      java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main upstream-version --channel "$CHANNEL"
+                      java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main upstream-version --pin claude --channel "$CHANNEL"
                   fi
 
             - name: What this run will do
@@ -138,7 +138,7 @@ jobs:
               if: steps.plan.outputs.proceed == 'yes'
               env:
                   TARGET: ${{ steps.plan.outputs.target }}
-              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main update "$TARGET"
+              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main update --pin claude "$TARGET"
 
             # ------------------------------------------------------------------ verify
 
@@ -158,25 +158,26 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
               run: |
-                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin \
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin claude \
                       || echo "STOP=the pinned version and digest disagree" >> "$GITHUB_ENV"
 
-            # The pin is the pom property; claude.yaml names the download with it in place of the version.
+            # As the build filled it in, so what is searched is the x86-64 build this job runs on; the pull request's
+            # Build covers arm64.
             - name: The pinned CLI's download
               id: cli
               if: steps.plan.outputs.proceed == 'yes' && !env.STOP
               run: |
                   set -eu
                   VERSION="$(sed -n 's|^        <agent.cli.version>\(.*\)</agent.cli.version>$|\1|p' pom.xml | head -1)"
-                  TEMPLATE="$(sed -n 's|^        - url: \(.*\)$|\1|p' src/main/resources/agent/claude.yaml | head -1)"
-                  SHA256="$(sed -n 's|^          sha256: "\(.*\)"$|\1|p' src/main/resources/agent/claude.yaml | head -1)"
-                  if [ -z "$VERSION" ] || [ -z "$TEMPLATE" ] || [ -z "$SHA256" ]; then
+                  URL="$(sed -n 's|^        - url: \(.*\)$|\1|p' target/classes/agent/claude.yaml | head -1)"
+                  SHA256="$(sed -n 's|^          sha256: "\(.*\)"$|\1|p' target/classes/agent/claude.yaml | head -1)"
+                  if [ -z "$VERSION" ] || [ -z "$URL" ] || [ -z "$SHA256" ]; then
                       echo "STOP=the pinned download could not be read" >> "$GITHUB_ENV"
                       exit 0
                   fi
                   {
                       echo "version=$VERSION"
-                      echo "url=${TEMPLATE//'${agent.cli.version}'/$VERSION}"
+                      echo "url=$URL"
                       echo "sha256=$SHA256"
                   } >> "$GITHUB_OUTPUT"
 
@@ -272,7 +273,7 @@ jobs:
                       *) echo "STOP=Claude Code $VERSION could not be checked for the registry queries" >> "$GITHUB_ENV" ;;
                   esac
 
-            # Not -DskipTests: that also skips NativeCpuCheck and check-linkage, the checks that need the binary.
+            # Not -DskipTests: that also skips check-linkage, the check that needs the binary.
             - name: Native binary and packages
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
@@ -471,8 +472,8 @@ jobs:
 
                   {
                     echo "\`$WAS\` -> \`$TARGET\`, applied by Porelo's release tool: the"
-                    echo "\`agent.cli.version\` property and the SHA-256 read from the manifest Anthropic"
-                    echo "publishes for that release. Everything else naming the version is filtered from"
+                    echo "\`agent.cli.version\` property and each architecture's SHA-256 read from the manifest"
+                    echo "Anthropic publishes for that release. Everything else naming the version is filtered from"
                     echo "the property and could not drift."
                     echo
                     if [ -n "${STOP:-}" ]; then
@@ -491,7 +492,8 @@ jobs:
                     else
                         echo "**Green.** Unit suite, the pin check against the published manifest, both"
                         echo "packages, an unchanged third-party component set, and the acceptance suites"
-                        echo "on Ubuntu and Fedora against these packages rather than the published ones."
+                        echo "on Ubuntu and Fedora against these packages rather than the published ones. All on x86-64;"
+                        echo "this request's Build builds and installs the arm64 packages."
                     fi
                   } > target/pull-request.md
                   # A weekly job reaches the same version twice whenever the first attempt stopped.

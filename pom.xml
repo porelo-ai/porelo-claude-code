@@ -50,15 +50,38 @@
              build installs. Deliberately not part of the package version. -->
         <agent.cli.version>2.1.352</agent.cli.version>
 
+        <!-- The digest of each architecture's build of that version. The profiles cli-amd64 and
+             cli-aarch64 name the one the definition is filled with. -->
+        <agent.cli.linux-x64.sha256>8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa</agent.cli.linux-x64.sha256>
+        <agent.cli.linux-arm64.sha256>c8cb45c2b0d99c8ff8c8d5c82bee3164a367da500de74635afb656278edf8588</agent.cli.linux-arm64.sha256>
+
         <!-- What this agent's update differs in, read by Porelo's release tool beside the pin. -->
         <porelo.release.agent>Claude Code</porelo.release.agent>
         <porelo.release.definition>src/main/resources/agent/claude.yaml</porelo.release.definition>
-        <porelo.release.upstream>pointer https://downloads.claude.ai/claude-code-releases</porelo.release.upstream>
-        <porelo.release.channel>stable</porelo.release.channel>
-        <porelo.release.digest>manifest https://downloads.claude.ai/claude-code-releases/{version}/manifest.json linux-x64</porelo.release.digest>
         <porelo.release.license>npm https://registry.npmjs.org/@anthropic-ai%2fclaude-code</porelo.release.license>
         <!-- The rule: a release is taken once it is three days old. -->
         <porelo.release.min-age>3d</porelo.release.min-age>
+
+        <!-- One version, two builds: 'update' reads both digests before it writes either, so a release that lacks
+             one moves none. -->
+        <porelo.release.pin.claude.label>Claude Code</porelo.release.pin.claude.label>
+        <porelo.release.pin.claude.property>agent.cli.version</porelo.release.pin.claude.property>
+        <porelo.release.pin.claude.upstream>pointer https://downloads.claude.ai/claude-code-releases</porelo.release.pin.claude.upstream>
+        <porelo.release.pin.claude.channel>stable</porelo.release.pin.claude.channel>
+        <porelo.release.pin.claude.digest>manifest https://downloads.claude.ai/claude-code-releases/{version}/manifest.json linux-x64</porelo.release.pin.claude.digest>
+        <porelo.release.pin.claude.sha256>agent.cli.linux-x64.sha256</porelo.release.pin.claude.sha256>
+        <porelo.release.pin.claude.also>linux-arm64</porelo.release.pin.claude.also>
+        <porelo.release.pin.claude.also.linux-arm64.digest>manifest https://downloads.claude.ai/claude-code-releases/{version}/manifest.json linux-arm64</porelo.release.pin.claude.also.linux-arm64.digest>
+        <porelo.release.pin.claude.also.linux-arm64.sha256>agent.cli.linux-arm64.sha256</porelo.release.pin.claude.also.linux-arm64.sha256>
+
+        <!-- The arm64 build by a name of its own, for check-pin on the machine that builds it. Never moved by this
+             name: the pin above moves both. -->
+        <porelo.release.pin.claude-arm64.label>Claude Code for arm64</porelo.release.pin.claude-arm64.label>
+        <porelo.release.pin.claude-arm64.property>agent.cli.version</porelo.release.pin.claude-arm64.property>
+        <porelo.release.pin.claude-arm64.upstream>pointer https://downloads.claude.ai/claude-code-releases</porelo.release.pin.claude-arm64.upstream>
+        <porelo.release.pin.claude-arm64.channel>stable</porelo.release.pin.claude-arm64.channel>
+        <porelo.release.pin.claude-arm64.digest>manifest https://downloads.claude.ai/claude-code-releases/{version}/manifest.json linux-arm64</porelo.release.pin.claude-arm64.digest>
+        <porelo.release.pin.claude-arm64.sha256>agent.cli.linux-arm64.sha256</porelo.release.pin.claude-arm64.sha256>
 
         <!-- The published contract this builds against. Nothing else of Porelo's is on the
              classpath, and no checkout of the porelo repository is needed to build here. -->
@@ -269,6 +292,36 @@
 
     <profiles>
 
+        <!-- Which build of the CLI the definition names: the one for the machine that builds. porelo-parent's
+             profiles of the same activation set the packages' architecture and the processor baseline. On
+             another architecture nothing is set, and PinAgreementTest fails the build. -->
+
+        <profile>
+            <id>cli-amd64</id>
+            <activation>
+                <os>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <properties>
+                <agent.cli.platform>linux-x64</agent.cli.platform>
+                <agent.cli.sha256>${agent.cli.linux-x64.sha256}</agent.cli.sha256>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>cli-aarch64</id>
+            <activation>
+                <os>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <agent.cli.platform>linux-arm64</agent.cli.platform>
+                <agent.cli.sha256>${agent.cli.linux-arm64.sha256}</agent.cli.sha256>
+            </properties>
+        </profile>
+
         <!-- Requires GraalVM as JAVA_HOME. Produces target/porelo-agent-claude, which is
              installed into the agent directory and started by Porelo on demand. -->
 
@@ -290,11 +343,11 @@
                                 <configuration>
                                     <imageName>porelo-agent-claude</imageName>
                                     <mainClass>org.fuin.porelo.agent.impl.claude.ClaudeAgent</mainClass>
-                                    <!-- The x86-64 baseline: native-image's default is v3,
-                                         and a CPU or VM without AVX2 would install the package and not start it.
-                                         NativeCpuCheck holds the binary to exactly the baseline. -->
+                                    <!-- The baseline of the architecture built on: native-image's default is
+                                         higher, and an older CPU or VM would install the package and not start it.
+                                         check-linkage holds the binary to exactly the baseline. -->
                                     <buildArgs>
-                                        <buildArg>-march=x86-64</buildArg>
+                                        <buildArg>-march=${porelo.native.march}</buildArg>
                                     </buildArgs>
                                 </configuration>
                             </execution>
@@ -360,31 +413,6 @@
                         </executions>
                     </plugin>
 
-                    <!-- Before the packages, and declared first because both bind to verify: the
-                         binary is checked for the CPU it needs before anything is packed. -->
-
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>native-cpu</id>
-                                <goals>
-                                    <goal>integration-test</goal>
-                                    <goal>verify</goal>
-                                </goals>
-                                <configuration>
-                                    <includes>
-                                        <include>**/NativeCpuCheck.java</include>
-                                    </includes>
-                                    <systemPropertyVariables>
-                                        <porelo.native.binary>${project.build.directory}/${project.artifactId}</porelo.native.binary>
-                                    </systemPropertyVariables>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-
                     <plugin>
                         <groupId>org.vafer</groupId>
                         <artifactId>jdeb</artifactId>
@@ -398,7 +426,7 @@
                                 </goals>
                                 <configuration>
                                     <name>${project.artifactId}</name>
-                                    <deb>${project.build.directory}/${project.artifactId}_${agent.package.version}_amd64.deb</deb>
+                                    <deb>${project.build.directory}/${project.artifactId}_${agent.package.version}_${porelo.arch.deb}.deb</deb>
                                     <controlDir>${project.basedir}/src/deb/control</controlDir>
                                     <dataSet>
                                         <data>
@@ -474,7 +502,7 @@
                             <!-- Without this a snapshot build gets a timestamp release and the
                                  rpm and the deb disagree about what version they are. -->
                             <forceRelease>true</forceRelease>
-                            <architecture>x86_64</architecture>
+                            <architecture>${porelo.arch.rpm}</architecture>
                             <group>Applications/System</group>
                             <license>GPL-3.0-or-later AND LGPL-3.0-or-later AND Apache-2.0</license>
                             <packager>fuin.org</packager>
@@ -611,7 +639,8 @@
                                 </configuration>
                             </execution>
                             <!-- The binary against what both packages declare: every library it needs, and no
-                                 symbol version above its floor, nor a floor above the oldest system supported.
+                                 symbol version above its floor, nor a floor above the oldest system supported;
+                                 and the CPU features it requires against the architecture's baseline.
                                  At integration-test, so it runs before anything is packed; -DskipTests skips it
                                  with the tests that need the binary. -->
                             <execution>
@@ -635,6 +664,8 @@
                                         <argument>libz.so.1=ZLIB:${package.zlib.floor}</argument>
                                         <argument>--ceiling</argument>
                                         <argument>GLIBC=${package.glibc.ceiling}</argument>
+                                        <argument>--march</argument>
+                                        <argument>${porelo.native.march}</argument>
                                         <argument>${project.build.directory}/${project.artifactId}</argument>
                                     </arguments>
                                 </configuration>
@@ -675,9 +706,7 @@
                     </plugin>
 
                     <!-- After both packages, and declared after them because all bind to verify: the
-                         third-party notices and the agent protocol the built .deb and .rpm carry.
-                         Surefire rather than failsafe, whose executions sit with native-cpu above,
-                         before the packages exist. -->
+                         third-party notices and the agent protocol the built .deb and .rpm carry. -->
 
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
