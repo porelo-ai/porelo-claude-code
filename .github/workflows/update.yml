@@ -158,7 +158,7 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
               run: |
-                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin claude \
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin claude-amd64 \
                       || echo "STOP=the pinned version and digest disagree" >> "$GITHUB_ENV"
 
             # As the build filled it in, so what is searched is the x86-64 build this job runs on; the pull request's
