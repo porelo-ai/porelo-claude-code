@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.fuin.porelo.agent.api.Agent;
 import org.fuin.porelo.agent.api.AgentContracts;
@@ -14,6 +18,7 @@ import org.fuin.porelo.contracts.base.Function;
 import org.fuin.porelo.wire.adapter.AdapterDescription;
 import org.fuin.porelo.wire.adapter.FunctionNotSupported;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * What the agent describes agrees with what it serves.
@@ -75,14 +80,20 @@ class ClaudeAgentDescribeTest {
     }
 
     @Test
-    void takesTheKindsOfCredentialItsSignInYields() {
+    void takesTheKindsOfCredentialItsSignInYields(@TempDir final Path home) throws Exception {
 
-        // Porelo refuses to lend a credential of a kind not named here, so an import of the other
-        // would be stored and never usable.
+        // Porelo refuses an import whose kind is not named here, so such a sign-in could not be
+        // imported.
+        final Set<String> yielded = new TreeSet<>();
+        for (final ClaudeSignIns signIn : ClaudeSignIns.values()) {
+            final Path config =
+                    signIn.write(Files.createDirectory(home.resolve(signIn.name())), "secret");
+            yielded.add(agent.credentialExtractor().extract(config).orElseThrow().type());
+        }
+
         assertThat(service().credentialKinds())
                 .as("credential kinds the agent takes, the ones its sign-in import yields")
-                .containsExactlyInAnyOrder(
-                        ClaudeCredentialExtractor.OAUTH, ClaudeCredentialExtractor.API_KEY);
+                .containsExactlyInAnyOrderElementsOf(yielded);
     }
 
     @Test

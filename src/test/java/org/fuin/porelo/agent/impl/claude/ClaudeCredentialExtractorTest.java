@@ -23,21 +23,15 @@ class ClaudeCredentialExtractorTest {
     @TempDir Path home;
 
     @ParameterizedTest
-    @CsvSource(
-            delimiter = '|',
-            value = {
-                "oauth   | {\"claudeAiOauth\":{\"accessToken\":\"%s\",\"refreshToken\":\"r\",\"expiresAt\":1,\"scopes\":[\"user:inference\"]}}",
-                "api-key | {\"apiKey\":\"%s\"}"
-            })
-    void readsBothKindsAsALoginWritesThem(final String kind, final String shape)
+    @CsvSource({"SUBSCRIPTION, oauth", "API_KEY, api-key"})
+    void readsBothKindsAsALoginWritesThem(final ClaudeSignIns signIn, final String kind)
             throws IOException {
 
         // What 'claude' writes when a person logs in on the machine, which is what the vault
         // imports.
-        Files.writeString(
-                home.resolve(ClaudeCredentialExtractor.CREDENTIALS_FILE), shape.formatted(TOKEN));
+        final Path config = signIn.write(home, TOKEN);
 
-        final Credential credential = new ClaudeCredentialExtractor().extract(home).orElseThrow();
+        final Credential credential = new ClaudeCredentialExtractor().extract(config).orElseThrow();
 
         assertThat(credential.type()).isEqualTo(kind);
         assertThat(credential.secret()).isEqualTo(TOKEN);
@@ -137,8 +131,7 @@ class ClaudeCredentialExtractorTest {
     // Prevents a Console sign-in, found and offered for import, from failing as "not signed in".
     @Test
     void importsAConsoleKeyFromBesideTheDirectory() throws IOException {
-        final Path config = Files.createDirectory(home.resolve(".claude"));
-        Files.writeString(home.resolve(".claude.json"), "{\"primaryApiKey\":\"" + TOKEN + "\"}");
+        final Path config = ClaudeSignIns.CONSOLE_KEY.write(home, TOKEN);
 
         final Credential credential = new ClaudeCredentialExtractor().extract(config).orElseThrow();
 
