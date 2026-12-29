@@ -122,7 +122,7 @@ session:
     # amd64, on 2026-10-17.
     ready_marker: "bypass permissions on"
     ready_within_seconds: 120
-    # When the agent is at rest at its prompt, for Porelo to type its one wake line into the session
+    # When the agent is at rest at its prompt, for Porelo to hand it its one wake line
     # and only then; never where 'waiting' matches. Read from the last 20 lines of the screen, plain. Measured
     # on the VM at a terminal: its footer says "bypass permissions on" at rest and at work, and adds "esc to interrupt" while it works - thinking
     # and during a tool call alike (a 'sleep 90' through Bash); a question box ends "esc to cancel", in lower case
@@ -130,6 +130,9 @@ session:
     at_rest:
         shows: ["bypass permissions on"]
         lacks: ["esc to interrupt", "esc to cancel"]
+    # How Porelo hands it the wake line instead of typing it, so what a person has half written in the input
+    # stays there: {line} is one argument, exit 0 means the waiting hook took it.
+    wake_command: ["/bin/sh", "/home/agent/.claude/porelo-wake-line", "{line}"]
     # What waiting for a person looks like on the attached screen, for Porelo to read, matched without regard to
     # case. Measured on 2.1.345 at a terminal: a question it puts ends with "↑/↓ to navigate · enter to select · esc
     # to cancel"; the first-run consents ended with "Enter to confirm · Esc to cancel" on 2.1.267, not measured since.

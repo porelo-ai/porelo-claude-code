@@ -38,7 +38,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 - Claude Code reaches its provider at the URL of the task's own broker instead of a unix socket mounted into the task, with an API key and a subscription alike.
 - The adapter answers Porelo over HTTP in the contract Agent 8.1 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
 - The adapter builds against `porelo-wire-adapter`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names it and `porelo-wire`, under Apache-2.0.
-- Both packages depend on Porelo 0.5.1~snapshot.718 or later, the first that speaks Agent 8.1 and so hands a task's MCP servers to the adapter, so the package manager refuses an older Porelo.
+- Both packages depend on Porelo 0.5.2~snapshot.779 or later, the first that speaks Agent 8.2 and so wakes the agent by its command, so the package manager refuses an older Porelo.
 - A task whose provider refuses its key ends its start within seconds instead of some three minutes, as Claude Code retries a request three times at most.
 - The adapter installs as `/usr/libexec/porelo/adapters/claude/adapter`, in a directory named as its describe names it, where Porelo finds it.
 - The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.1, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
@@ -69,6 +69,7 @@ appears as an entry rather than a heading. One sentence per change - `git log` h
 
 ### Fixed
 
+- A message that wakes Claude Code no longer joins and sends what a person has half written in its input: the definition's `session.wake_command` hands the line over instead of having it typed.
 - Porelo never takes Claude Code 2.1.345 for at rest while its question box is open, so no wake line is typed into the question: the definition reads the box by its hint as 2.1.345 writes it, "esc to cancel".
 - A task's agent no longer stops at the question Claude Code 2.1.292 asks at its first start, whether to make auto mode the default; the adapter answers it as seen and the task keeps bypass mode.
 - The log and the error a run ends with carry no terminal control characters but the line break and the tab, so nothing the model writes can clear or rewrite the screen that shows it.

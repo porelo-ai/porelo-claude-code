@@ -1,8 +1,8 @@
 @credential
 Feature: An agent at rest is woken by a message for it
 
-    Porelo types one line into a task's session when a message for it arrives and its agent's declared
-    at_rest matches the screen. These scenarios leave tasks running while they wait for the agent, so they
+    Porelo hands a task's session one line, by the wake_command its agent declares, when a message for it arrives
+    and the declared at_rest matches the screen; nothing is typed into the console. These scenarios leave tasks running while they wait for the agent, so they
     are in a file of their own that runs after every other: a wake that fails, and skips its clean-up, takes
     no other scenario down with it. Without PORELO_E2E_OPENROUTER_API_KEY and PORELO_E2E_MODEL every scenario
     here is skipped.
@@ -14,7 +14,7 @@ Feature: An agent at rest is woken by a message for it
 
     @slow
     Scenario: an agent at rest is woken by a message for it, and answers it
-        # Porelo types its one wake line into the session when a message for the task arrives and the agent's
+        # Porelo hands the session its one wake line when a message for the task arrives and the agent's
         # declared at_rest matches its screen. The message asks for a sum, so the answer is the agent's own, not the
         # message read back.
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
@@ -48,18 +48,31 @@ Feature: An agent at rest is woken by a message for it
             printf '%s\n' "$screen" | grep -qF 'bypass permissions on' || exit 1
             ! printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel'
             """
+        # What a person has half written stands in the input while the message comes.
+        When I type "half a request, never sent"
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
-        And within 120 seconds the terminal shows "A message for you waits"
+        # That it was woken shows in the answer: the screen names no line, only its hook's feedback.
         # A note from the person is answered in the agent's own output, never with a message, as its card says: the
         # answer is read from the task's screen, where one sent only as a message to the person never shows. The kit
         # stops the wait at once when the agent loops.
-        Then within 240 seconds this script exits zero:
+        Then within 360 seconds this script exits zero:
             """
             container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
             screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
             printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
             printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -15
+            exit 1
+            """
+        # The half-written request still stands in the input, once and unsent: a line typed into the console would
+        # have joined it and sent both.
+        Then within 30 seconds this script exits zero:
+            """
+            container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
+            screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
+            [ "$(printf '%s\n' "$screen" | grep -cF 'half a request, never sent')" -eq 1 ] &&
+              [ "$(printf '%s\n' "$screen" | grep -v '^ *$' | grep -F -B 1 -A 1 'half a request, never sent' | grep -cF '────')" -eq 2 ] && exit 0
+            printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -25
             exit 1
             """
         When a script runs "porelo task remove wake --force"
@@ -123,18 +136,17 @@ Feature: An agent at rest is woken by a message for it
             screen=$(podman exec --user root "$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])')" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo 2>&1)
             printf '%s\n' "$top" | grep -qF '/tmp/porelo-busy-done' && printf '%s\n' "$screen" | grep -qF 'Running…' \
               && printf '%s\n' "$screen" | grep -qE 'esc to interrupt|esc to cancel' \
-              && ! printf '%s\n' "$screen" | grep -qF 'A message for you waits' && exit 0
+              && ! printf '%s\n' "$screen" | grep -qF 'Stop hook feedback' && exit 0
             printf 'podman top:\n%s\nscreen, last lines:\n' "$top"; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
             exit 1
             """
         # Its wait ends now, so its turn does, and the message is announced to an agent at rest.
         When a script runs "podman exec \"$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"container\"])')\" touch /tmp/porelo-busy-done"
         Then it exits zero
-        And within 240 seconds the terminal shows "A message for you waits"
         # A note from the person is answered in the agent's own output, never with a message, as its card says: the
         # answer is read from the task's screen, where one sent only as a message to the person never shows. The kit
         # stops the wait at once when the agent loops.
-        Then within 240 seconds this script exits zero:
+        Then within 360 seconds this script exits zero:
             """
             container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
             screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }

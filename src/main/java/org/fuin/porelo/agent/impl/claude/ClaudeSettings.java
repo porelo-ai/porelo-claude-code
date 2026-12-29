@@ -108,6 +108,7 @@ final class ClaudeSettings {
             env.put("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "1");
         }
         root.put("env", env);
+        root.put("hooks", ClaudeWake.hooks());
         return Json.write(root);
     }
 }

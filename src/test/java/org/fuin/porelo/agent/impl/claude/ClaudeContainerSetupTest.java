@@ -190,9 +190,28 @@ class ClaudeContainerSetupTest {
         assertThat(new ClaudeAgent().definition().commitTrailerArguments())
                 .as("the definition names to Porelo's hook the command the setup writes")
                 .isEqualTo(ClaudeCommitTrailer.arguments());
-        assertThat(parse(named(ClaudeSettings.FILE, "oauth")).containsKey("hooks"))
+        assertThat(parse(named(ClaudeSettings.FILE, "oauth")).get("hooks").toString())
                 .as("no session hook installs a git hook or changes git's settings")
-                .isFalse();
+                .doesNotContain("git");
+    }
+
+    @Test
+    void aWaitingHookIsStartedWhereverASessionCanComeToRest() {
+
+        // Measured on 2.1.352: started at the session's start and a turn's end alone, none waited
+        // after Esc, and the next line was not taken.
+        final Map<?, ?> hooks = (Map<?, ?>) parse(named(ClaudeSettings.FILE, "oauth")).get("hooks");
+
+        assertThat(hooks.keySet()).hasToString("[SessionStart, UserPromptSubmit, Stop]");
+        for (final Object event : hooks.values()) {
+            final Map<?, ?> group = (Map<?, ?>) ((List<?>) event).getFirst();
+            final Map<?, ?> handler = (Map<?, ?>) ((List<?>) group.get("hooks")).getFirst();
+            assertThat(handler.get("asyncRewake"))
+                    .as("without it the hook would hold the session up instead of waking it")
+                    .isEqualTo(Boolean.TRUE);
+            assertThat(handler.get("command")).isEqualTo("exec /bin/sh " + ClaudeWake.LISTENER);
+        }
+        assertThat(named(ClaudeWake.LISTENER, "oauth").content()).isEqualTo(ClaudeWake.listener());
     }
 
     @Test
@@ -212,7 +231,11 @@ class ClaudeContainerSetupTest {
         for (final String kind : List.of("api-key", "oauth")) {
             assertThat(paths(files(kind)))
                     .containsExactlyInAnyOrder(
-                            ClaudeFirstRun.FILE, ClaudeSettings.FILE, ClaudeCommitTrailer.COMMAND);
+                            ClaudeFirstRun.FILE,
+                            ClaudeSettings.FILE,
+                            ClaudeCommitTrailer.COMMAND,
+                            ClaudeWake.COMMAND,
+                            ClaudeWake.LISTENER);
         }
     }
 

@@ -20,6 +20,7 @@ repository is built.
 | [The API-key dialog is answered, because the key is the task's own](#the-api-key-dialog-is-answered-because-the-key-is-the-tasks-own) | the key shown is a phantom token, and the recommended answer refuses it |
 | [Reaching work is checked by what the screen shows, not by the dialogs known](#reaching-work-is-checked-by-what-the-screen-shows-not-by-the-dialogs-known) | a declared marker, waited for attended; proven to fail against the dialog put back |
 | [Waiting for a person is read from the question's own last line](#waiting-for-a-person-is-read-from-the-questions-own-last-line) | the line only a question draws, in the last lines of the screen |
+| [A wake line is handed over, never typed](#a-wake-line-is-handed-over-never-typed) | a background hook takes it; a person's half-written request stays in the input |
 | [A task that comes back continues its conversation](#a-task-that-comes-back-continues-its-conversation) | the session id read from Claude Code's own record, unattended or attached |
 | [The agent keeps no memory of its own in a task](#the-agent-keeps-no-memory-of-its-own-in-a-task) | what holds across tasks is the repository's reviewed `AGENTS.md` |
 | [The MCP servers of a task are named in the agent's own file](#the-mcp-servers-of-a-task-are-named-in-the-agents-own-file) | under the project in `.claude.json`, where a repository's `.mcp.json` does not replace them |
@@ -322,7 +323,7 @@ opens a pull request rather than publishing by itself.
 
 Porelo tells a person the agent is waiting for them from `session.waiting` in the agent's YAML: literal
 lines on the attached screen that only a question draws. Measured on 2.1.345 at a terminal, a
-question Claude Code puts ends with `↑/↓ to navigate · enter to select · esc to cancel`; its first-run consents ended with `Enter to confirm · Esc to cancel` on 2.1.267 and are not measured since. The rule is `esc to cancel` in the last 5 lines. At work its last lines say `esc to interrupt`, never "cancel", and the waiting rule's matching ignores case, so it cannot be the shorter `esc to`. `at_rest`, which decides where Porelo may type a wake line, is matched with case, so its `lacks` holds the hint as the pinned release writes it.
+question Claude Code puts ends with `↑/↓ to navigate · enter to select · esc to cancel`; its first-run consents ended with `Enter to confirm · Esc to cancel` on 2.1.267 and are not measured since. The rule is `esc to cancel` in the last 5 lines. At work its last lines say `esc to interrupt`, never "cancel", and the waiting rule's matching ignores case, so it cannot be the shorter `esc to`. `at_rest`, which decides when Porelo may wake it, is matched with case, so its `lacks` holds the hint as the pinned release writes it.
 
 **Proven three ways.** `WaitingDeclarationTest` reads the declaration against the measured screens, and
 fails without it. By hand on the VM, Porelo read the agent as not waiting at rest and as waiting once it
@@ -334,6 +335,30 @@ last rather than that it waits.
 
 **What would change the answer:** a release that draws its questions differently, which the scenario is
 there to catch.
+
+## A wake line is handed over, never typed
+
+Porelo wakes an agent at rest with one fixed line. Typed into the console, that line joined whatever a person had
+half written there, and its Enter sent both. So the definition names `session.wake_command`, which Porelo runs in the
+container as the agent's user, and nothing is typed.
+
+**For Claude Code a background hook takes it.** The settings start `porelo-wake-listen` with `asyncRewake` when a session
+starts, a prompt is submitted and a turn ends. It waits for the line and ends with exit code 2, which gives the line to
+the model as a system reminder. Measured on 2.1.352 at a terminal: at rest a turn begins at once; at work the line is
+read within or after the turn; an open question stays open and the line comes after its answer; a two-line draft stays
+as it was. The screen shows `Stop hook feedback`, not the line itself.
+
+The command lays the line down in a directory only the agent's user can read and waits until it is taken. After 5
+seconds it takes the line back and fails, so Porelo tries again later: a line is not lost, and one left behind does not
+arrive a second time.
+
+**Why three events:** the hook that took a line has ended, and `Stop` starts the next one. A turn ended with Esc runs no
+`Stop`: with the session's start and `Stop` alone none waited afterwards, with `UserPromptSubmit` too the line was
+taken. A lock keeps it to one waiting hook. Only a session a person sees has one (`CLAUDE_CODE_ENTRYPOINT` is `cli`), so
+an unattended run neither waits for a line nor takes it.
+
+**Rejected: the CLI's own message socket** (`crossSessionInbound`). It marks the line as sent by another Claude session,
+and the model, asked with a real key, declined to read the mailbox for that reason.
 
 ## A task that comes back continues its conversation
 
