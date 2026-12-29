@@ -33,7 +33,7 @@ Feature: A task reaches an outside MCP server through Porelo's gateway
               search:
                 tools: [alpha_word]
             """
-        When a script runs "timeout 300 porelo task start asks --project outside --repository outside --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Call the MCP tool alpha_word of the server search once and answer with the text it returns, nothing else.'"
+        When a script runs "timeout 300 porelo task start calls --project outside --repository outside --agent claude --provider openrouter --model ${PORELO_E2E_MODEL} --prompt 'Call the MCP tool alpha_word of the server search once and answer with the text it returns, nothing else.'"
         Then it exits zero
         And every request at the stand-in MCP server "search" carried its key
         And the stand-in MCP servers received no request at another address
@@ -41,7 +41,7 @@ Feature: A task reaches an outside MCP server through Porelo's gateway
         When a script runs:
             """
             set -u
-            container=$(porelo task status asks --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status asks --json names no container"; exit 1; }
+            container=$(porelo task status calls --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status calls --json names no container"; exit 1; }
             journal=$(find "${XDG_STATE_HOME:-$HOME/.local/state}/porelo" "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/porelo" -path "*$container*" -name mcp-calls.jsonl 2>/dev/null | head -n 1)
             [ -n "$journal" ] || { echo "the gateway wrote no mcp-calls.jsonl for container '$container'"; exit 1; }
             cat "$journal"
@@ -62,7 +62,7 @@ Feature: A task reaches an outside MCP server through Porelo's gateway
             [ -s "$copy/token" ] || { echo "the task holds no token for search"; exit 1; }
             tokens=$(grep -rlFf "$copy/token" "$copy/settings" | wc -l)
             keys=$(grep -rlFf "$HOME/porelo-stub-mcp-server/servers/search.key" "$copy/settings" "$copy/env" | wc -l)
-            logs=$(porelo task logs asks task.log | grep -cFf "$copy/token")
+            logs=$(porelo task logs calls task.log | grep -cFf "$copy/token")
             echo "files with the task's token: $tokens, with the server's key: $keys, log lines with the token: $logs"
             [ "$tokens" -gt 0 ] && [ "$keys" -eq 0 ] && [ "$logs" -eq 0 ]
             """
