@@ -39,7 +39,7 @@ jobs:
         # It builds the native binary the legs test, so on the build job's glibc.
         runs-on: ubuntu-24.04
         # Room for both acceptance legs at their limits, one after the other, and the steps around them.
-        timeout-minutes: 135
+        timeout-minutes: 275
         # It updates the central forge only - its pull request, its merge and the bill it compares with are
         # GitHub's and Artifactory's - so it runs only where PORELO_PUBLISH is true.
         if: vars.PORELO_PUBLISH == 'true'
@@ -343,8 +343,8 @@ jobs:
                   [ -n "$KEY" ] || echo "STOP=the secret OPEN_ROUTER_API_KEY is empty, so the credential scenarios would be skipped" >> "$GITHUB_ENV"
 
             - name: Acceptance - ubuntu
-              # A normal run of the suite takes up to 30 minutes; half again as margin.
-              timeout-minutes: 45
+              # --for ends the tests 45 minutes after their machine is there; the wait for one and what is around them take the rest.
+              timeout-minutes: 115
               if: steps.plan.outputs.proceed == 'yes' && !env.STOP
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
@@ -356,13 +356,13 @@ jobs:
                   PORELO_E2E_EXPECT_CLI: ${{ steps.plan.outputs.target }}
               run: |
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main acceptance \
-                      --os ubuntu --kind amd64 --package porelo-agent-claude \
+                      --os ubuntu --kind amd64 --package porelo-agent-claude --for 45 \
                       --cucumber . --candidate target \
                       || echo "STOP=acceptance failed on ubuntu" >> "$GITHUB_ENV"
 
             - name: Acceptance - fedora
-              # A normal run of the suite takes up to 30 minutes; half again as margin.
-              timeout-minutes: 45
+              # --for ends the tests 45 minutes after their machine is there; the wait for one and what is around them take the rest.
+              timeout-minutes: 115
               if: steps.plan.outputs.proceed == 'yes' && !env.STOP
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
@@ -374,7 +374,7 @@ jobs:
                   PORELO_E2E_EXPECT_CLI: ${{ steps.plan.outputs.target }}
               run: |
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main acceptance \
-                      --os fedora --kind amd64 --package porelo-agent-claude \
+                      --os fedora --kind amd64 --package porelo-agent-claude --for 45 \
                       --cucumber . --candidate target \
                       || echo "STOP=acceptance failed on fedora" >> "$GITHUB_ENV"
 

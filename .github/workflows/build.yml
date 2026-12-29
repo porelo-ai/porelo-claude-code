@@ -515,7 +515,7 @@ jobs:
         name: Acceptance - ${{ matrix.os }}
         runs-on: ubuntu-26.04
         # The acceptance step's limit and some 20 minutes for the steps around it.
-        timeout-minutes: 65
+        timeout-minutes: 135
         needs: [build, proof, publish]
         # On a push to main the legs install what was published, so without it they would prove the version before.
         # The proof is skipped on a tag and a dispatch, and a failed one proves nothing: the legs run then. On every
@@ -576,8 +576,8 @@ jobs:
 
             # PORELO_E2E_OPENROUTER_API_KEY turns the tier 2 half on.
             - name: Acceptance on ${{ matrix.os }}
-              # Fedora took more than 30 minutes on 2026-11-12, its suite alone 27:51; half again as margin.
-              timeout-minutes: 45
+              # --for ends the tests 45 minutes after their machine is there; the wait for one and what is around them take the rest.
+              timeout-minutes: 115
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
                   PORELO_MACHINES_API: ${{ secrets.PORELO_MACHINES_API }}
@@ -599,7 +599,7 @@ jobs:
                   export PORELO_E2E_EXPECT_CLI
                   if [ "$PORELO_PUBLISH" = true ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then FROM="--package porelo-agent-claude"; else FROM="--package porelo-agent-claude --candidate candidate"; fi
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main acceptance \
-                      --os ${{ matrix.os }} --kind amd64 $FROM --cucumber .
+                      --os ${{ matrix.os }} --kind amd64 $FROM --for 45 --cucumber .
 
             - name: Delete what this run created
               if: always()
