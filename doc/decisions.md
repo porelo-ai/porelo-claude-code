@@ -440,8 +440,8 @@ bill of materials and on the native image's classpath. The workflows resolve it 
 `-Pci-tools`, beside `porelo-machines`.
 
 **Measured against the tools it replaces, on the same inputs:** the component `add-fetched-cli`
-records is identical; `compare-bills` stops with exit 1 on a wrongly named update, on an unnamed new
-component and on a changed license; `upstream-version` answers `rollback` for a channel pointer
+records is identical; `compare-bills` stops with exit 1 on a new component and on a changed
+license; `upstream-version` answers `rollback` for a channel pointer
 older than the pin; `check-pin` fails on a digest changed by one character.
 
 **What would change it:** a second agent-specific fact that is not a property of the pin - then it

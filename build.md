@@ -137,14 +137,12 @@ override both.
 | | |
 |---|---|
 | an acceptance suite failed | on either distribution |
-| the third-party component set changed | the tool's `compare-bills` against the published bill |
+| a third-party component is new | the tool's `compare-bills` against the published bill |
 | a license in the shipped tree changed | the same comparison |
 | the upstream **major** version moved | flags, configuration and extension APIs move with it |
 
-`--expect-moved claude-code` is what makes that comparison usable: the pinned CLI
-carries its version in its purl, so the thing being updated always reads as one
-component removed and another added. It is excused from the count and **its license
-is still compared**; anything that arrived beside it still stops the run.
+A newer version of a component that was there before, the pinned CLI included, does not
+stop the run; **its license is still compared**.
 
 **A fact newly recorded in the bill stops the next update once.** The published bill does not have it
 yet, so the comparison sees it change from nothing - a newly recorded license reads as *relicensed*

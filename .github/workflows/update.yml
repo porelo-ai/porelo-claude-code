@@ -283,7 +283,7 @@ jobs:
                       -Dagent.snapshot.run=${{ github.run_number }} \
                       || echo "STOP=the packages did not build" >> "$GITHUB_ENV"
 
-            # claude-code carries its version in its purl, so without --expect-moved this stops every time.
+            # A newer version of a component passes; a new component or a changed license stops the run.
             - name: What else changed in the shipped tree
               if: steps.plan.outputs.proceed == 'yes' && !env.STOP
               run: |
@@ -291,7 +291,6 @@ jobs:
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main compare-bills \
                       target/porelo-agent-claude.cdx.json \
                       https://fuinorg.jfrog.io/artifactory/porelo-dist-deb/pool/main/p/porelo-agent-claude/porelo-agent-claude.cdx.json \
-                      --expect-moved claude-code \
                       > target/bill-change.txt 2>&1 || bill_status=$?
                   # 1 is a change a person must look at; 2 a bill that could not be read, never the same as a change.
                   case "$bill_status" in
