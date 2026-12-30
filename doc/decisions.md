@@ -22,6 +22,7 @@ repository is built.
 | [Waiting for a person is read from the question's own last line](#waiting-for-a-person-is-read-from-the-questions-own-last-line) | the line only a question draws, in the last lines of the screen |
 | [A wake line is handed over, never typed](#a-wake-line-is-handed-over-never-typed) | a background hook takes it; a person's half-written request stays in the input |
 | [A task that comes back continues its conversation](#a-task-that-comes-back-continues-its-conversation) | the session id read from Claude Code's own record, unattended or attached |
+| [The diff panel waits for the person](#the-diff-panel-waits-for-the-person) | an undocumented key closes it, `/diff` opens it, and the update job starts each new version to see both |
 | [The agent keeps no memory of its own in a task](#the-agent-keeps-no-memory-of-its-own-in-a-task) | what holds across tasks is the repository's reviewed `AGENTS.md` |
 | [The MCP servers of a task are named in the agent's own file](#the-mcp-servers-of-a-task-are-named-in-the-agents-own-file) | under the project in `.claude.json`, where a repository's `.mcp.json` does not replace them |
 | [Accepted risk: the CLI's rm check is waived in a task](#accepted-risk-the-clis-rm-check-is-waived-in-a-task) | a task never stops on it; the container, not the check, is the boundary |
@@ -130,6 +131,31 @@ exits - so only an attended start tells the two apart.
 
 **What would change the answer:** the environment carrying a real payment credential instead of a
 task-scoped token. Then this would be a billing decision again, and it would be asked.
+
+## The diff panel waits for the person
+
+**Measured on Claude Code 2.1.352**, 160 columns wide in its fullscreen screen: the panel with the changes opens
+by itself at the right side after the agent's first edit, and takes the width from the conversation. At 130 columns
+it stays closed.
+
+**How it is kept closed:** `ClaudeFirstRun` writes `"diffSidebarOpen": false` into `.claude.json`. `/diff` then opens
+the panel at the first call and closes it at the next.
+
+- **The person's choice wins.** Claude Code takes the key over at its first start into a file of its own under
+  `.claude/plugins/store/`, which the adapter never writes, and keeps there what the person chooses with `/diff`.
+  Measured in a task that was stopped and resumed: a panel the person had opened comes back with the next edit, a
+  closed one stays closed.
+- **Not the plugin switched off** (`cc-plugin-diff@builtin` under `enabledPlugins`): `/diff` then opens the panel only
+  when typed a second time.
+- **Not the fullscreen screen switched off** (`tui`): that changes the whole terminal, not the panel.
+
+**The key is not documented**, so a release may drop its effect and keep its name. `DiffPanelCheck` therefore starts
+the program at a terminal, against a stand-in for the API that has it write one file: without the key the panel must
+open, with the adapter's files it must not. The first is the control; where it fails, the check proves nothing and
+says so. It runs in a job of its own in the update workflow, since it starts a downloaded program on the runner: that
+job holds neither the update app's token nor any provider's key, and the program runs there as a user of no rights.
+
+**What would change it:** a documented setting for the panel.
 
 ## The agent keeps no memory of its own in a task
 

@@ -46,7 +46,7 @@ It lists them for the installed version.
 
 ## What a task's Claude Code shows
 
-Two things on a task's screen are expected and need nothing from you.
+Three things on a task's screen are expected and need nothing from you.
 
 - **A yellow warning under the header:** "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm
   commands can run without a prompt in bypass permissions mode … If you didn't set it, check your shell profile."
@@ -54,6 +54,8 @@ Two things on a task's screen are expected and need nothing from you.
   in [the accepted risk](decisions.md#accepted-risk-the-clis-rm-check-is-waived-in-a-task). A task has no shell
   profile of yours. Claude Code shows the warning whenever the variable is set in bypass mode and has no setting
   that hides it (read in Claude Code's code, version 2.1.329).
+- **No panel with the changes at the right side:** type `/diff` to open it, and again to close it. The task keeps your
+  choice.
 - **The plan in the header:** with an API key it reads "API Usage Billing" (seen on Claude Code 2.1.326). With a
   subscription sign-in, Claude Code's code (2.1.329) names the plan from the account's subscription type and falls
   back to "Claude API" when it knows none, as with the token a task hands it; that header was not yet seen on a

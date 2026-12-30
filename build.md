@@ -139,6 +139,7 @@ override both.
 | an acceptance suite failed | on either distribution |
 | a third-party component is new | the tool's `compare-bills` against the published bill |
 | a license in the shipped tree changed | the same comparison |
+| the diff panel's job did not pass | `DiffPanelCheck` starts the new version with the adapter's files and without its key |
 | the upstream **major** version moved | flags, configuration and extension APIs move with it |
 
 A newer version of a component that was there before, the pinned CLI included, does not

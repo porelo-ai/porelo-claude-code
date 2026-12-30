@@ -61,6 +61,10 @@ final class ClaudeFirstRun {
         // Measured on 2.1.311: unset, /status warns that a native installation runs while the
         // configured install method is 'not set'.
         root.put("installMethod", "native");
+        // Measured on 2.1.352: unset, the diff panel opens by itself at the first edit on a wide
+        // terminal. What the person then chooses with /diff Claude Code keeps in a file of its own,
+        // which wins over this; see doc/decisions.md.
+        root.put("diffSidebarOpen", false);
         root.put("projects", Map.of(workspace, project));
         if (!apiKey.isBlank()) {
             // A key in the environment makes the CLI ask whether to use it, recommending No. The

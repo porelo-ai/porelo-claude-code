@@ -34,15 +34,112 @@ concurrency:
 
 jobs:
 
+    # It starts the new program on the runner itself, so it is a job of its own, apart from the one that holds the
+    # update app's token, and the program runs as a user who can change nothing this job leaves behind, its caches too.
+    panel:
+        name: The diff panel of the version it follows
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        if: vars.PORELO_PUBLISH == 'true'
+        outputs:
+            checked: ${{ steps.check.outputs.checked }}
+
+        steps:
+
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: The pinned GraalVM
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              uses: ./.github/actions/pinned-jdk
+
+            - name: The pinned shfmt
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              uses: ./.github/actions/pinned-shfmt
+
+            - name: Resolve the release tooling
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              run: |
+                  ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath \
+                      -Dmdep.outputFile=target/cp.txt
+
+            - name: What does upstream publish
+              id: detect
+              env:
+                  CHANNEL: ${{ inputs.channel || 'stable' }}
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  set -eu
+                  set -- --pin claude --channel "$CHANNEL"
+                  [ -z "${VERSION:-}" ] || set -- "$@" --upstream "$VERSION"
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main upstream-version "$@"
+
+            - name: Pin it, and read its download
+              id: cli
+              if: steps.detect.outputs.update == 'yes'
+              env:
+                  TARGET: ${{ steps.detect.outputs.upstream }}
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              run: |
+                  set -eu
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main update --pin claude "$TARGET"
+                  # One test, so that the next step finds all it needs and runs offline, without the token.
+                  ./mvnw -B -s settings.xml test -Dtest=ClaudeContainerSetupTest
+                  URL="$(sed -n 's|^        - url: \(.*\)$|\1|p' target/classes/agent/claude.yaml | head -1)"
+                  SHA256="$(sed -n 's|^          sha256: "\(.*\)"$|\1|p' target/classes/agent/claude.yaml | head -1)"
+                  {
+                      echo "url=$URL"
+                      echo "sha256=$SHA256"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: The pinned CLI
+              id: download
+              if: steps.detect.outputs.update == 'yes'
+              uses: ./.github/actions/agent-downloads
+              with:
+                  url: ${{ steps.cli.outputs.url }}
+                  sha256: ${{ steps.cli.outputs.sha256 }}
+                  name: claude
+
+            # Its own words say which half failed: the panel opens although the adapter's key is there, or it no
+            # longer opens without it, and the check proves nothing any more.
+            - name: The diff panel stays closed by the adapter's key alone
+              id: check
+              if: steps.detect.outputs.update == 'yes'
+              env:
+                  BIN: ${{ steps.download.outputs.file }}
+                  TARGET: ${{ steps.detect.outputs.upstream }}
+              run: |
+                  set -eu
+                  probe="$(mktemp -d)"
+                  cp -a "$PWD" "$probe/tree"
+                  cp -a "$HOME/.m2" "$probe/m2"
+                  cp -a "$JAVA_HOME" "$probe/jdk"
+                  install -m 0755 "$BIN" "$probe/claude"
+                  sudo chown -R nobody:nogroup "$probe"
+                  # shellcheck disable=SC2016
+                  sudo setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs \
+                      env -i "HOME=$probe" "JAVA_HOME=$probe/jdk" "MAVEN_USER_HOME=$probe/m2" PATH=/usr/bin:/bin \
+                      sh -c 'cd "$HOME/tree" && ./mvnw -o -B -s settings.xml test -Dtest=DiffPanelCheck \
+                          "-Duser.home=$HOME" "-Dmaven.repo.local=$HOME/m2/repository" -Dspotless.check.skip=true \
+                          "-Dclaude.cli=$HOME/claude"'
+                  echo "checked=$TARGET" >> "$GITHUB_OUTPUT"
+
     update:
         name: Follow Claude Code
+        needs: panel
         # It builds the native binary the legs test, so on the build job's glibc.
         runs-on: ubuntu-24.04
         # Room for both acceptance legs at their limits, one after the other, and the steps around them.
         timeout-minutes: 275
         # It updates the central forge only - its pull request, its merge and the bill it compares with are
-        # GitHub's and Artifactory's - so it runs only where PORELO_PUBLISH is true.
-        if: vars.PORELO_PUBLISH == 'true'
+        # GitHub's and Artifactory's - so it runs only where PORELO_PUBLISH is true. After a red panel job too: that
+        # stops the version below, in the pull request a person reads.
+        if: ${{ !cancelled() && vars.PORELO_PUBLISH == 'true' }}
 
         steps:
 
@@ -272,6 +369,20 @@ jobs:
                       1) echo "STOP=Claude Code $VERSION no longer names what the reg.exe stand-in answers:${missing#missing:}" >> "$GITHUB_ENV" ;;
                       *) echo "STOP=Claude Code $VERSION could not be checked for the registry queries" >> "$GITHUB_ENV" ;;
                   esac
+
+            # The key that keeps the panel closed is not documented, so a release may drop its effect and keep its name.
+            - name: The diff panel was checked for this version
+              if: steps.plan.outputs.proceed == 'yes' && !env.STOP
+              env:
+                  RESULT: ${{ needs.panel.result }}
+                  CHECKED: ${{ needs.panel.outputs.checked }}
+                  TARGET: ${{ steps.plan.outputs.target }}
+              run: |
+                  if [ "$RESULT" = success ] && [ "$CHECKED" = "$TARGET" ]; then
+                      echo "  OK    Claude Code $TARGET keeps its diff panel closed until the person opens it"
+                  else
+                      echo "STOP=the job on the diff panel did not pass for Claude Code $TARGET" >> "$GITHUB_ENV"
+                  fi
 
             # Not -DskipTests: that also skips check-linkage, the check that needs the binary.
             - name: Native binary and packages

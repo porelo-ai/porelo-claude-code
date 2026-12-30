@@ -100,6 +100,10 @@ class ClaudeContainerSetupTest {
         // Measured on 2.1.311: without it /status warns that a native installation runs while the
         // configured install method is 'not set'.
         assertThat(config.get("installMethod")).isEqualTo("native");
+        // Measured on 2.1.352: without it the diff panel opens by itself at the first edit.
+        assertThat(config.get("diffSidebarOpen"))
+                .as("the diff panel stays closed until the person opens it")
+                .isEqualTo(Boolean.FALSE);
     }
 
     @Test
