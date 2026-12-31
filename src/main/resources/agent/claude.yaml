@@ -8,9 +8,10 @@ name: claude
 label: Claude Code
 binary: claude
 
-# Where this agent keeps its own credentials, for 'porelo vault import' and for collecting what
-# a login produced. Read on the node when importing, and inside the container when logging in -
-# the agent runs as 'agent' there, so this is /home/agent/.claude in that case.
+# Where this agent keeps its own credentials, for 'porelo vault import', which takes a Console key
+# and refuses a subscription, and for collecting what a login produced. Read on the node when
+# importing, and inside the container when logging in - the agent runs as 'agent' there, so this
+# is /home/agent/.claude in that case.
 config_dir: "~/.claude"
 
 # What this adapter can hold a task to: a count at the same time, which 0 switches off. ClaudeSettings

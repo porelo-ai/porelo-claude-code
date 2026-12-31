@@ -1,18 +1,18 @@
 @credential
-Feature: An imported sign-in is kept as the provider's record and never renewed
+Feature: A Claude subscription is not taken over from Claude Code, a Console key is
 
-    Porelo copies what Claude Code keeps after its own login into the vault, as a record at the Anthropic instance.
-    The copy shares its refresh token with the sign-in Claude Code still uses, so Porelo keeps neither that token nor
-    the renewal client: a rotated refresh token would end the person's session in Claude Code. Stand-in values only;
-    no real provider is reached with them.
+    A copy of the subscription sign-in Claude Code holds shares its refresh token with Claude Code's own session, so it
+    could not be renewed and would end by itself. Porelo refuses it and names its own sign-in. The API key a Console
+    sign-in ends in is copied into the vault, as a record at the Anthropic instance. Stand-in values only; no real
+    provider is reached with them.
 
     Background:
         Given the suite runs as an unprivileged user
 
     @slow
-    Scenario: an imported subscription is kept without what renews it, and a task never holds it
-        # A refresh token kept by Porelo would let a task's renewal end the person's own Claude Code session, and a
-        # copied token inside a task could be spent or stolen there.
+    Scenario: a subscription is not taken over, and a task never holds one stored by a sign-in
+        # A copy would end after some hours in the middle of work, and a token inside a task could be spent or stolen
+        # there.
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And a project called "imported" of class "guarded" with a file in it
         When a script runs:
@@ -23,17 +23,34 @@ Feature: An imported sign-in is kept as the provider's record and never renewed
             {"claudeAiOauth": {"accessToken": "stand-in-access-token", "refreshToken": "stand-in-refresh-token",
              "expiresAt": 4102444800000, "scopes": ["user:inference"]}}
             JSON
-            porelo vault import claude --config-dir "$dir" --provider anthropic; echo "exit $?"
-            rm -r "$dir"
-            porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
+            before=$(porelo credentials list --json) || exit 1
+            code=0; said=$(porelo vault import claude --config-dir "$dir" --provider anthropic 2>&1) || code=$?
+            # Joined to one line, so a fold in the refusal does not matter.
+            echo "import exit $code: $(printf %s "$said" | tr -s '[:space:]' ' ')"
+            after=$(porelo credentials list --json) || exit 1
+            [ "$after" = "$before" ] && echo "the import stored nothing" || echo "the import stored a record"
             """
-        Then its output contains "exit 0"
-        And its output contains "is not renewed and ends when its token does"
-        And its output has a line matching "record anthropic-oauth oauth anthropic"
+        Then its output has a line matching "import exit [1-9][0-9]*: .*"
+        And its output contains "the import stored nothing"
+        And its output contains "cannot be renewed"
+        And its output contains "porelo vault login claude"
+        And its output does not contain "--force"
         And its output does not contain "stand-in-access-token"
         And its output does not contain "stand-in-refresh-token"
         And its output does not contain "platform.claude.com"
         And its output does not contain "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+        # Nothing listens at the token URL, so no renewal can reach Anthropic with a stand-in.
+        When a script runs:
+            """
+            dir="$PORELO_VAULT.claude-import"
+            porelo vault login claude --credentials-from "$dir" --token-url http://127.0.0.1:9/token; echo "login exit $?"
+            rm -r "$dir"
+            porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
+            """
+        Then its output contains "login exit 0"
+        And its output has a line matching "record anthropic-oauth oauth anthropic"
+        And its output does not contain "stand-in-access-token"
+        And its output does not contain "stand-in-refresh-token"
         When a task is started in "imported" for the "claude" agent through "anthropic" and left running
         # The stand-in is refused upstream; what counts is that the broker lent the record and the task never saw it.
         And the task's container runs:

@@ -127,7 +127,9 @@ final class ClaudeFindings implements Finder {
         }
     }
 
-    /** Returns whether the credentials file holds a subscription, which the import takes first. */
+    /**
+     * Returns whether the credentials file holds a subscription, which the extractor reads first.
+     */
     private boolean findCredentialsFile(
             final Path directory, final Routes routes, final List<Finding> findings) {
 
@@ -157,7 +159,7 @@ final class ClaudeFindings implements Finder {
         return false;
     }
 
-    /** A key behind a subscription is signed in, but the import takes the subscription instead. */
+    /** A key behind a subscription is signed in, but the extractor reads the subscription. */
     private static void findConsoleKey(
             final Path directory,
             final Routes routes,
@@ -227,7 +229,7 @@ final class ClaudeFindings implements Finder {
             return signedIn(path, false, kind);
         }
 
-        /** A route Claude Code holds but the import passes over for one before it. */
+        /** A route Claude Code holds but the extractor passes over for one before it. */
         Finding passedOver(final Path path, final Kind kind) {
             return signedIn(path, false, kind);
         }

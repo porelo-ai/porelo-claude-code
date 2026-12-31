@@ -38,9 +38,9 @@ record ClaudeSignInFacts(
     static final int LONGEST_ACCOUNT = 320;
 
     /**
-     * Returns the facts of each sign-in in one of Claude Code's own files that the import takes, in
-     * the findings' order. A sign-in in the settings, one whose requests go to another provider and
-     * a Console key behind a subscription are left out: an import does not take them.
+     * Returns the facts of each sign-in in one of Claude Code's own files that the extractor reads,
+     * in the findings' order. A sign-in in the settings, one whose requests go to another provider
+     * and a Console key behind a subscription are left out: the extractor does not read them.
      *
      * @param findings What {@link ClaudeFindings} found in the directory.
      * @param configDirectory Claude Code's configuration directory.

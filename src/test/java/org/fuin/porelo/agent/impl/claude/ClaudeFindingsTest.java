@@ -164,7 +164,7 @@ class ClaudeFindingsTest {
                 .containsExactly(Kind.SUBSCRIPTION, Kind.API_KEY);
     }
 
-    // Prevents offering to carry a Console key the import would pass over for the subscription.
+    // Prevents offering to carry a Console key the extractor passes over for the subscription.
     @Test
     void aConsoleKeyBehindASubscriptionCannotBeImported() throws IOException {
         credentials(SUBSCRIPTION);
@@ -172,7 +172,7 @@ class ClaudeFindingsTest {
 
         assertThat(signIns())
                 .extracting(Finding::kind, Finding::importable)
-                .as("the import takes the subscription, never the key behind it")
+                .as("the extractor reads the subscription, never the key behind it")
                 .containsExactly(tuple(Kind.SUBSCRIPTION, true), tuple(Kind.API_KEY, false));
     }
 

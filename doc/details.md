@@ -6,10 +6,11 @@
 - **Porelo renews a `vault login` sign-in when it nears its end**, so a task never holds it and a night off needs no
   new sign-in.
 - **A subscription sign-in and an API key are not interchangeable.** The vault records which one it holds.
-- **`porelo vault import claude` copies the sign-in Claude Code already holds** as Anthropic's record, `oauth`
-  or `api-key`, a sign-in with its end. Porelo never renews an import: the copy shares its refresh token with
-  Claude Code's own session, which a renewal would end, so the record keeps neither that token nor the renewal
-  client. Import again, or sign in with `porelo vault login claude`, once it ends.
+- **`porelo vault import claude` copies the API key of a Console sign-in** Claude Code already holds, as Anthropic's
+  `api-key` record.
+- **A subscription is not copied:** the copy would share its refresh token with Claude Code's own session, so it
+  could not be renewed and would end by itself. The import stores nothing and names `porelo vault login claude`,
+  which signs in for Porelo itself.
 
 ## What the task holds
 

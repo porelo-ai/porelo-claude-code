@@ -440,8 +440,9 @@ Declined, so the answer stands:
 - **A directory named `.claude` elsewhere** counts as the default, so its account file is read beside it, and
   `CLAUDE_CONFIG_DIR=<home>/.claude` reads inside where this looks beside it. Only the environment tells them apart, and
   the adapter reads none; Porelo passes the definition's directory.
-- **`importable: true` while a file that may redirect could not be read:** the import can still take the route, which is
-  all the field says, and `provider` stays open beside a "cannot say".
+- **`importable: true` while a file that may redirect could not be read:** the adapter can still read the route,
+  which is all the field says, and `provider` stays open beside a "cannot say". Of what it can read, Porelo's import
+  takes a key and refuses a subscription.
 - **A login in the Keychain outranks a Console key this reports first:** the Keychain is never read, a "cannot say" stands
   beside it, and no package is built for macOS today.
 - **A file that is not UTF-8 is "cannot say"**, not broken: Claude Code's answer to one was not measured, and "cannot say"

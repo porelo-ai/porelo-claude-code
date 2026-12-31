@@ -149,7 +149,7 @@ class ClaudeSignInFactsTest {
         assertThat(facts()).isEmpty();
     }
 
-    // Prevents a Console key the import passes over, for the subscription, being offered.
+    // Prevents a Console key the extractor passes over, for the subscription, being offered.
     @Test
     void aConsoleKeyBehindASubscriptionHasNoFacts() throws IOException {
         subscription(EXPIRES);
@@ -199,7 +199,7 @@ class ClaudeSignInFactsTest {
 
         final List<ClaudeSignInFacts> facts = facts();
 
-        assertThat(facts).as("the subscription, which the import takes").hasSize(1);
+        assertThat(facts).as("the subscription, which the extractor reads").hasSize(1);
         assertThat(facts.toString()).as("no value in any field").doesNotContain(SECRET);
     }
 
